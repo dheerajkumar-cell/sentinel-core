@@ -1,0 +1,70 @@
+namespace: sentinel-core
+
+image:
+  registry: ghcr.io/sentinel-core
+  tag: latest
+  pullPolicy: IfNotPresent
+
+ingress:
+  enabled: true
+  className: nginx
+  host: sentinel.example.com
+  annotations: {}
+
+config:
+  postgresHost: postgres
+  postgresPort: "5432"
+  postgresDb: sentinel
+  postgresUser: sentinel
+  redisUrl: redis://redis:6379/0
+  jwtAlgorithm: HS256
+  jwtAccessTokenExpireMinutes: "60"
+  jwtRefreshTokenExpireDays: "7"
+  logLevel: INFO
+  environment: production
+  nextPublicApiUrl: https://sentinel.example.com
+
+secrets:
+  # Override via --set or external secret manager
+  postgresPassword: CHANGE_ME_POSTGRES
+  jwtSecret: CHANGE_ME_JWT_SECRET_MIN_32_CHARS_LONG
+  rabbitmqUser: sentinel
+  rabbitmqPassword: CHANGE_ME_MQ
+
+services:
+  api-gateway:
+    port: 8000
+    replicas: 1
+    scrape: true
+  auth-service:
+    port: 8001
+    replicas: 1
+    scrape: true
+  scan-orchestrator:
+    port: 8002
+    replicas: 1
+    scrape: true
+  dashboard-backend:
+    port: 8003
+    replicas: 1
+    scrape: true
+  scheduler:
+    port: 8004
+    replicas: 1
+    scrape: true
+  notification-service:
+    port: 8005
+    replicas: 1
+    scrape: true
+  frontend:
+    port: 3000
+    replicas: 1
+    scrape: false
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi

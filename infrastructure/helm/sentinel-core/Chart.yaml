@@ -1,0 +1,12 @@
+apiVersion: v2
+name: sentinel-core
+description: Helm chart for Sentinel Core enterprise security research platform
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+maintainers:
+  - name: Sentinel Core Team
+keywords:
+  - security
+  - scanning
+  - microservices

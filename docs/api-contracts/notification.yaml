@@ -1,0 +1,140 @@
+openapi: 3.0.3
+info:
+  title: Sentinel Core Notification Service
+  version: 0.1.0
+  description: Notification records with stub delivery providers
+servers:
+  - url: http://localhost:8005
+  - url: http://localhost:8000
+paths:
+  /api/v1/notifications:
+    get:
+      summary: List notifications
+      operationId: listNotifications
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      description: Requires notifications:read
+      parameters:
+        - name: channel
+          in: query
+          schema:
+            $ref: '#/components/schemas/Channel'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: Notification list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notification'
+    post:
+      summary: Send / record notification
+      operationId: createNotification
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      description: Requires notifications:write. Delivery is stubbed (status SENT, metadata.delivery=stub).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNotificationRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+  /api/v1/notifications/{notification_id}:
+    get:
+      summary: Get notification
+      operationId: getNotification
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: notification_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Notification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '404':
+          description: Not found
+  /health/live:
+    get:
+      tags: [health]
+      responses:
+        '200':
+          description: OK
+  /health/ready:
+    get:
+      tags: [health]
+      responses:
+        '200':
+          description: OK
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Channel:
+      type: string
+      enum: [email, slack, teams, google_chat, webhook, siem]
+    CreateNotificationRequest:
+      type: object
+      required: [channel, body]
+      properties:
+        channel:
+          $ref: '#/components/schemas/Channel'
+        subject:
+          type: string
+        body:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        channel:
+          $ref: '#/components/schemas/Channel'
+        subject:
+          type: string
+          nullable: true
+        body:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, SENT, FAILED]
+        metadata:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true

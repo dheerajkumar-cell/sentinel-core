@@ -1,0 +1,125 @@
+openapi: 3.0.3
+info:
+  title: Sentinel Core Dashboard Backend
+  version: 0.1.0
+  description: Overview, findings breakdown, and activity feed
+servers:
+  - url: http://localhost:8003
+  - url: http://localhost:8000
+paths:
+  /api/v1/dashboard/overview:
+    get:
+      summary: Platform overview
+      operationId: getOverview
+      tags: [dashboard]
+      security:
+        - bearerAuth: []
+      description: Requires dashboard:read
+      responses:
+        '200':
+          description: Aggregate counts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+  /api/v1/dashboard/findings/breakdown:
+    get:
+      summary: Findings by severity
+      operationId: findingsBreakdown
+      tags: [dashboard]
+      security:
+        - bearerAuth: []
+      description: Requires findings:read
+      responses:
+        '200':
+          description: Breakdown
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FindingsBreakdown'
+  /api/v1/dashboard/activity:
+    get:
+      summary: Recent activity
+      operationId: activityFeed
+      tags: [dashboard]
+      security:
+        - bearerAuth: []
+      description: Requires dashboard:read
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Activity items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActivityItem'
+  /health/live:
+    get:
+      tags: [health]
+      responses:
+        '200':
+          description: OK
+  /health/ready:
+    get:
+      tags: [health]
+      responses:
+        '200':
+          description: OK
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Overview:
+      type: object
+      properties:
+        total_scans:
+          type: integer
+        active_scans:
+          type: integer
+        completed_scans:
+          type: integer
+        failed_scans:
+          type: integer
+        total_assets:
+          type: integer
+        total_findings:
+          type: integer
+        critical_findings:
+          type: integer
+        high_findings:
+          type: integer
+    FindingsBreakdown:
+      type: object
+      properties:
+        critical:
+          type: integer
+        high:
+          type: integer
+        medium:
+          type: integer
+        low:
+          type: integer
+        info:
+          type: integer
+    ActivityItem:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        message:
+          type: string
+        created_at:
+          type: string
+          format: date-time

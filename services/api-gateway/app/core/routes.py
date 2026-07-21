@@ -1,0 +1,72 @@
+"""Upstream route table for the API gateway."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from sentinel_common.config import Settings
+
+
+@dataclass(frozen=True)
+class UpstreamRoute:
+    name: str
+    prefix: str
+    base_url: str
+    description: str
+
+
+# Default table used for documentation / fallback
+ROUTE_TABLE: list[dict[str, str]] = [
+    {
+        "name": "auth",
+        "prefix": "/api/v1/auth",
+        "env": "auth_service_url",
+        "description": "Authentication and user management",
+    },
+    {
+        "name": "scans",
+        "prefix": "/api/v1/scans",
+        "env": "scan_service_url",
+        "description": "Scan orchestration API (upstream stub)",
+    },
+    {
+        "name": "dashboard",
+        "prefix": "/api/v1/dashboard",
+        "env": "dashboard_service_url",
+        "description": "Dashboard and analytics API (upstream stub)",
+    },
+    {
+        "name": "schedules",
+        "prefix": "/api/v1/schedules",
+        "env": "schedule_service_url",
+        "description": "Scheduling API (upstream stub)",
+    },
+    {
+        "name": "notifications",
+        "prefix": "/api/v1/notifications",
+        "env": "notification_service_url",
+        "description": "Notifications API (upstream stub)",
+    },
+]
+
+
+def build_route_table(settings: Settings) -> list[UpstreamRoute]:
+    """Map prefixes to configured upstream base URLs."""
+    url_by_attr = {
+        "auth_service_url": settings.auth_service_url,
+        "scan_service_url": settings.scan_service_url,
+        "dashboard_service_url": settings.dashboard_service_url,
+        "schedule_service_url": settings.schedule_service_url,
+        "notification_service_url": settings.notification_service_url,
+    }
+    routes: list[UpstreamRoute] = []
+    for entry in ROUTE_TABLE:
+        routes.append(
+            UpstreamRoute(
+                name=entry["name"],
+                prefix=entry["prefix"],
+                base_url=url_by_attr[entry["env"]].rstrip("/"),
+                description=entry["description"],
+            )
+        )
+    return routes

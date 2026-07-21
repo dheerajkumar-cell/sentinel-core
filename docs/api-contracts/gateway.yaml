@@ -1,0 +1,140 @@
+openapi: 3.0.3
+info:
+  title: Sentinel Core API Gateway
+  version: 0.1.0
+  description: |
+    Reverse proxy entrypoint. Proxies `/api/v1/auth|scans|dashboard|schedules|notifications`
+    to upstream microservices. See sibling OpenAPI specs for detailed schemas.
+servers:
+  - url: http://localhost:8000
+paths:
+  /gateway/routes:
+    get:
+      summary: List proxied routes
+      operationId: listRoutes
+      tags: [gateway]
+      responses:
+        '200':
+          description: Route map
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+                example:
+                  /api/v1/auth: http://auth-service:8001
+                  /api/v1/scans: http://scan-orchestrator:8002
+                  /api/v1/dashboard: http://dashboard-backend:8003
+                  /api/v1/schedules: http://scheduler:8004
+                  /api/v1/notifications: http://notification-service:8005
+  /api/v1/auth/{path}:
+    x-sentinel-proxy: auth-service
+    parameters:
+      - name: path
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Proxy to auth-service
+      tags: [proxy]
+      responses:
+        '200':
+          description: Upstream response
+    post:
+      summary: Proxy to auth-service
+      tags: [proxy]
+      responses:
+        '200':
+          description: Upstream response
+  /api/v1/scans/{path}:
+    x-sentinel-proxy: scan-orchestrator
+    parameters:
+      - name: path
+        in: path
+        required: false
+        schema:
+          type: string
+    get:
+      summary: Proxy to scan-orchestrator
+      tags: [proxy]
+      responses:
+        '200':
+          description: Upstream response
+    post:
+      summary: Proxy to scan-orchestrator
+      tags: [proxy]
+      responses:
+        '200':
+          description: Upstream response
+  /api/v1/dashboard/{path}:
+    x-sentinel-proxy: dashboard-backend
+    parameters:
+      - name: path
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Proxy to dashboard-backend
+      tags: [proxy]
+      responses:
+        '200':
+          description: Upstream response
+  /api/v1/schedules/{path}:
+    x-sentinel-proxy: scheduler
+    parameters:
+      - name: path
+        in: path
+        required: false
+        schema:
+          type: string
+    get:
+      summary: Proxy to scheduler
+      tags: [proxy]
+      responses:
+        '200':
+          description: Upstream response
+    post:
+      summary: Proxy to scheduler
+      tags: [proxy]
+      responses:
+        '200':
+          description: Upstream response
+  /api/v1/notifications/{path}:
+    x-sentinel-proxy: notification-service
+    parameters:
+      - name: path
+        in: path
+        required: false
+        schema:
+          type: string
+    get:
+      summary: Proxy to notification-service
+      tags: [proxy]
+      responses:
+        '200':
+          description: Upstream response
+    post:
+      summary: Proxy to notification-service
+      tags: [proxy]
+      responses:
+        '200':
+          description: Upstream response
+  /health/live:
+    get:
+      summary: Gateway liveness
+      tags: [health]
+      responses:
+        '200':
+          description: OK
+  /health/ready:
+    get:
+      summary: Gateway readiness (upstreams)
+      tags: [health]
+      responses:
+        '200':
+          description: OK when upstreams reachable
+        '503':
+          description: One or more upstreams unhealthy

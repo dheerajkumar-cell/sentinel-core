@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "sentinel-core.fullname" . }}-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "sentinel-core.labels" . | nindent 4 }}
+data:
+  POSTGRES_HOST: {{ .Values.config.postgresHost | quote }}
+  POSTGRES_PORT: {{ .Values.config.postgresPort | quote }}
+  POSTGRES_DB: {{ .Values.config.postgresDb | quote }}
+  POSTGRES_USER: {{ .Values.config.postgresUser | quote }}
+  REDIS_URL: {{ .Values.config.redisUrl | quote }}
+  JWT_ALGORITHM: {{ .Values.config.jwtAlgorithm | quote }}
+  JWT_ACCESS_TOKEN_EXPIRE_MINUTES: {{ .Values.config.jwtAccessTokenExpireMinutes | quote }}
+  JWT_REFRESH_TOKEN_EXPIRE_DAYS: {{ .Values.config.jwtRefreshTokenExpireDays | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  ENVIRONMENT: {{ .Values.config.environment | quote }}
+  AUTH_SERVICE_URL: "http://auth-service:8001"
+  SCAN_ORCHESTRATOR_URL: "http://scan-orchestrator:8002"
+  DASHBOARD_BACKEND_URL: "http://dashboard-backend:8003"
+  SCHEDULER_URL: "http://scheduler:8004"
+  NOTIFICATION_SERVICE_URL: "http://notification-service:8005"
+  NEXT_PUBLIC_API_URL: {{ .Values.config.nextPublicApiUrl | quote }}
+  RABBITMQ_URL: {{ printf "amqp://%s:%s@rabbitmq:5672/" .Values.secrets.rabbitmqUser .Values.secrets.rabbitmqPassword | quote }}

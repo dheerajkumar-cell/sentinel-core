@@ -1,0 +1,163 @@
+openapi: 3.0.3
+info:
+  title: Sentinel Core Scheduler
+  version: 0.1.0
+  description: Recurring schedule CRUD and tick-driven triggers
+servers:
+  - url: http://localhost:8004
+  - url: http://localhost:8000
+paths:
+  /api/v1/schedules:
+    get:
+      summary: List schedules
+      operationId: listSchedules
+      tags: [schedules]
+      security:
+        - bearerAuth: []
+      description: Requires schedules:read
+      responses:
+        '200':
+          description: Schedule list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Schedule'
+    post:
+      summary: Create schedule
+      operationId: createSchedule
+      tags: [schedules]
+      security:
+        - bearerAuth: []
+      description: Requires schedules:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScheduleRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+  /api/v1/schedules/{schedule_id}:
+    get:
+      summary: Get schedule
+      operationId: getSchedule
+      tags: [schedules]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ScheduleId'
+      responses:
+        '200':
+          description: Schedule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+        '404':
+          description: Not found
+    put:
+      summary: Update schedule
+      operationId: updateSchedule
+      tags: [schedules]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ScheduleId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScheduleRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+    delete:
+      summary: Delete schedule
+      operationId: deleteSchedule
+      tags: [schedules]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ScheduleId'
+      responses:
+        '204':
+          description: Deleted
+  /health/live:
+    get:
+      tags: [health]
+      responses:
+        '200':
+          description: OK
+  /health/ready:
+    get:
+      tags: [health]
+      responses:
+        '200':
+          description: OK
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ScheduleId:
+      name: schedule_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    CreateScheduleRequest:
+      type: object
+      required: [name, cron_expression]
+      properties:
+        name:
+          type: string
+        cron_expression:
+          type: string
+          example: "0 2 * * *"
+        target_config:
+          type: object
+          additionalProperties: true
+        is_active:
+          type: boolean
+          default: true
+    Schedule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        cron_expression:
+          type: string
+        target_config:
+          type: object
+          additionalProperties: true
+        is_active:
+          type: boolean
+        next_run_at:
+          type: string
+          format: date-time
+        last_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time

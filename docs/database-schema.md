@@ -1,0 +1,161 @@
+# Sentinel Core Database Schema
+
+Postgres database `sentinel` with one schema per bounded context. Schemas are created by `scripts/init-db.sql`; tables are owned by each service's Alembic migrations.
+
+## Schemas
+
+| Schema | Service | Purpose |
+|--------|---------|---------|
+| `auth` | auth-service | Users, roles, memberships |
+| `orchestrator` | scan-orchestrator | Scan jobs, assets |
+| `dashboard` | dashboard-backend | Findings & risk score placeholders |
+| `scheduler` | scheduler | Recurring schedules |
+| `notifications` | notification-service | Notifications & channel configs |
+
+---
+
+## auth
+
+### auth.auth_users
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | UUID PK | |
+| email | VARCHAR UNIQUE NOT NULL | |
+| hashed_password | VARCHAR NOT NULL | |
+| full_name | VARCHAR | nullable |
+| is_active | BOOLEAN | default true |
+| created_at | TIMESTAMPTZ | |
+| updated_at | TIMESTAMPTZ | |
+
+### auth.auth_roles
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | UUID PK | |
+| name | VARCHAR UNIQUE NOT NULL | e.g. admin, analyst |
+| description | TEXT | |
+| permissions | JSONB / TEXT[] | role permission set |
+| created_at | TIMESTAMPTZ | |
+
+### auth.user_roles
+
+| Column | Type | Notes |
+|--------|------|-------|
+| user_id | UUID FK → auth_users | |
+| role_id | UUID FK → auth_roles | |
+| PK | (user_id, role_id) | |
+
+---
+
+## orchestrator
+
+### orchestrator.assets
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | UUID PK | |
+| name | VARCHAR | |
+| target | VARCHAR NOT NULL | host, URL, CIDR |
+| asset_type | VARCHAR | host, web, network, … |
+| metadata | JSONB | |
+| created_at | TIMESTAMPTZ | |
+| updated_at | TIMESTAMPTZ | |
+
+### orchestrator.scan_jobs
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | UUID PK | |
+| asset_id | UUID FK → assets | nullable |
+| status | VARCHAR NOT NULL | pending/queued/running/completed/failed/cancelled |
+| stage | VARCHAR | discovery/validation/enumeration/vulnerability/intelligence |
+| requested_by | UUID | auth user id |
+| config | JSONB | scan parameters |
+| error_message | TEXT | |
+| started_at | TIMESTAMPTZ | |
+| completed_at | TIMESTAMPTZ | |
+| created_at | TIMESTAMPTZ | |
+| updated_at | TIMESTAMPTZ | |
+
+---
+
+## dashboard
+
+### dashboard.findings
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | UUID PK | |
+| scan_job_id | UUID | reference (soft) |
+| title | VARCHAR NOT NULL | |
+| severity | VARCHAR | critical/high/medium/low/info |
+| status | VARCHAR | open/closed/… |
+| metadata | JSONB | |
+| created_at | TIMESTAMPTZ | |
+
+### dashboard.risk_scores
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | UUID PK | |
+| subject_type | VARCHAR | asset/org/… |
+| subject_id | UUID | |
+| score | NUMERIC | placeholder |
+| breakdown | JSONB | |
+| computed_at | TIMESTAMPTZ | |
+
+---
+
+## scheduler
+
+### scheduler.schedules
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | UUID PK | |
+| name | VARCHAR NOT NULL | |
+| cron_expression | VARCHAR NOT NULL | |
+| target_config | JSONB | scan payload template |
+| is_active | BOOLEAN | |
+| next_run_at | TIMESTAMPTZ | placeholder (+24h on create) |
+| last_run_at | TIMESTAMPTZ | |
+| created_by | UUID | |
+| created_at | TIMESTAMPTZ | |
+| updated_at | TIMESTAMPTZ | |
+
+---
+
+## notifications
+
+### notifications.notifications
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | UUID PK | |
+| channel | VARCHAR NOT NULL | email/slack/teams/google_chat/webhook/siem |
+| subject | VARCHAR | |
+| body | TEXT | |
+| status | VARCHAR | PENDING/SENT/FAILED |
+| metadata | JSONB | includes `delivery=stub` |
+| created_at | TIMESTAMPTZ | |
+| sent_at | TIMESTAMPTZ | |
+
+### notifications.channel_configs
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | UUID PK | |
+| channel | VARCHAR UNIQUE NOT NULL | |
+| config | JSONB | provider settings (unused for stub) |
+| is_enabled | BOOLEAN | |
+| created_at | TIMESTAMPTZ | |
+| updated_at | TIMESTAMPTZ | |
+
+---
+
+## Notes
+
+- Cross-schema FKs are avoided where services stay loosely coupled; soft UUID references are preferred.
+- Alembic migrations per service should `CREATE SCHEMA IF NOT EXISTS` before creating tables.
+- Default local credentials: user/db `sentinel` / password `sentinel_dev_password` (Compose only).

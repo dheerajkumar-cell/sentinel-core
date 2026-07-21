@@ -1,0 +1,164 @@
+openapi: 3.0.3
+info:
+  title: Sentinel Core Scan Orchestrator
+  version: 0.1.0
+  description: Scan job lifecycle (no scanner execution)
+servers:
+  - url: http://localhost:8002
+  - url: http://localhost:8000
+paths:
+  /api/v1/scans:
+    get:
+      summary: List scan jobs
+      operationId: listScans
+      tags: [scans]
+      security:
+        - bearerAuth: []
+      description: Requires scans:read
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ScanStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: Scan list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScanJob'
+    post:
+      summary: Create scan job
+      operationId: createScan
+      tags: [scans]
+      security:
+        - bearerAuth: []
+      description: Requires scans:write. Sets status queued and may publish scan.requested.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScanRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanJob'
+  /api/v1/scans/{scan_id}:
+    get:
+      summary: Get scan job
+      operationId: getScan
+      tags: [scans]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ScanId'
+      responses:
+        '200':
+          description: Scan job
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanJob'
+        '404':
+          description: Not found
+  /api/v1/scans/{scan_id}/cancel:
+    post:
+      summary: Cancel scan
+      operationId: cancelScan
+      tags: [scans]
+      security:
+        - bearerAuth: []
+      description: Requires scans:cancel
+      parameters:
+        - $ref: '#/components/parameters/ScanId'
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanJob'
+  /health/live:
+    get:
+      tags: [health]
+      responses:
+        '200':
+          description: OK
+  /health/ready:
+    get:
+      tags: [health]
+      responses:
+        '200':
+          description: OK
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ScanId:
+      name: scan_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    ScanStatus:
+      type: string
+      enum: [pending, queued, running, completed, failed, cancelled]
+    ScanStage:
+      type: string
+      enum: [discovery, validation, enumeration, vulnerability, intelligence]
+    CreateScanRequest:
+      type: object
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        target:
+          type: string
+          description: Inline target if asset_id omitted
+        stage:
+          $ref: '#/components/schemas/ScanStage'
+        config:
+          type: object
+          additionalProperties: true
+    ScanJob:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        asset_id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          $ref: '#/components/schemas/ScanStatus'
+        stage:
+          $ref: '#/components/schemas/ScanStage'
+        config:
+          type: object
+          additionalProperties: true
+        error_message:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time

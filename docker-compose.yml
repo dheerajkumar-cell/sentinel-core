@@ -1,0 +1,246 @@
+x-shared-env: &shared-env
+  APP_ENV: development
+  ENVIRONMENT: development
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: sentinel
+  POSTGRES_USER: sentinel
+  POSTGRES_PASSWORD: sentinel_dev_password
+  DATABASE_URL: postgresql+asyncpg://sentinel:sentinel_dev_password@postgres:5432/sentinel
+  REDIS_URL: redis://redis:6379/0
+  RABBITMQ_URL: amqp://sentinel:sentinel_mq_password@rabbitmq:5672/
+  SECRET_KEY: local-dev-jwt-secret-change-in-production-32chars
+  JWT_SECRET: local-dev-jwt-secret-change-in-production-32chars
+  JWT_ALGORITHM: HS256
+  JWT_ACCESS_TOKEN_EXPIRE_MINUTES: "60"
+  JWT_REFRESH_TOKEN_EXPIRE_DAYS: "7"
+  LOG_LEVEL: INFO
+  CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+  AUTH_SERVICE_URL: http://auth-service:8001
+  SCAN_SERVICE_URL: http://scan-orchestrator:8002
+  SCAN_ORCHESTRATOR_URL: http://scan-orchestrator:8002
+  DASHBOARD_SERVICE_URL: http://dashboard-backend:8003
+  DASHBOARD_BACKEND_URL: http://dashboard-backend:8003
+  SCHEDULE_SERVICE_URL: http://scheduler:8004
+  SCHEDULER_URL: http://scheduler:8004
+  NOTIFICATION_SERVICE_URL: http://notification-service:8005
+
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: sentinel
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: sentinel_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinel -d sentinel"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: sentinel
+      RABBITMQ_DEFAULT_PASS: sentinel_mq_password
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: auth-service
+      SERVICE_PORT: "8001"
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8001/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  scan-orchestrator:
+    build:
+      context: .
+      dockerfile: services/scan-orchestrator/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: scan-orchestrator
+      SERVICE_PORT: "8002"
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8002/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  dashboard-backend:
+    build:
+      context: .
+      dockerfile: services/dashboard-backend/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: dashboard-backend
+      SERVICE_PORT: "8003"
+    ports:
+      - "8003:8003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8003/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: services/scheduler/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: scheduler
+      SERVICE_PORT: "8004"
+      SCHEDULER_TICK_SECONDS: "30"
+    ports:
+      - "8004:8004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8004/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: notification-service
+      SERVICE_PORT: "8005"
+    ports:
+      - "8005:8005"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8005/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: api-gateway
+      SERVICE_PORT: "8000"
+      AUTH_SERVICE_URL: http://auth-service:8001
+      SCAN_ORCHESTRATOR_URL: http://scan-orchestrator:8002
+      DASHBOARD_BACKEND_URL: http://dashboard-backend:8003
+      SCHEDULER_URL: http://scheduler:8004
+      NOTIFICATION_SERVICE_URL: http://notification-service:8005
+    ports:
+      - "8000:8000"
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      scan-orchestrator:
+        condition: service_healthy
+      dashboard-backend:
+        condition: service_healthy
+      scheduler:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
