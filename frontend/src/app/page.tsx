@@ -1,10 +1,8 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { login } from "@/lib/api";
-
-const TOKEN_KEY = "sentinel_access_token";
+import { login, TOKEN_KEY } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -12,6 +10,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState("ChangeMe123!");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("expired") === "1") {
+      setError("Session expired. Please sign in again.");
+    }
+  }, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();

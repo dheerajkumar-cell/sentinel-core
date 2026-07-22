@@ -1,0 +1,1379 @@
+{
+  "$defs": {
+    "AdapterDiagnostic": {
+      "additionalProperties": true,
+      "properties": {
+        "adapter": {
+          "title": "Adapter",
+          "type": "string"
+        },
+        "execution_time_ms": {
+          "default": 0.0,
+          "title": "Execution Time Ms",
+          "type": "number"
+        },
+        "status": {
+          "default": "unknown",
+          "title": "Status",
+          "type": "string"
+        },
+        "errors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Errors",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "retry_count": {
+          "default": 0,
+          "title": "Retry Count",
+          "type": "integer"
+        },
+        "records_found": {
+          "default": 0,
+          "title": "Records Found",
+          "type": "integer"
+        },
+        "cache_status": {
+          "default": "miss",
+          "title": "Cache Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "adapter"
+      ],
+      "title": "AdapterDiagnostic",
+      "type": "object"
+    },
+    "AdapterDiagnostics": {
+      "additionalProperties": true,
+      "properties": {
+        "adapters": {
+          "items": {
+            "$ref": "#/$defs/AdapterDiagnostic"
+          },
+          "title": "Adapters",
+          "type": "array"
+        }
+      },
+      "title": "AdapterDiagnostics",
+      "type": "object"
+    },
+    "AssetInformation": {
+      "additionalProperties": true,
+      "properties": {
+        "asset_id": {
+          "format": "uuid",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "asset_type": {
+          "default": "domain",
+          "title": "Asset Type",
+          "type": "string"
+        },
+        "root_domain": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Root Domain"
+        },
+        "fqdn": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fqdn"
+        },
+        "ip_addresses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ip Addresses",
+          "type": "array"
+        },
+        "ipv6_addresses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ipv6 Addresses",
+          "type": "array"
+        },
+        "reverse_dns": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reverse Dns",
+          "type": "array"
+        },
+        "asset_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Asset Tags",
+          "type": "array"
+        },
+        "asset_owner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Owner"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Environment"
+        },
+        "business_unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Business Unit"
+        }
+      },
+      "title": "AssetInformation",
+      "type": "object"
+    },
+    "AssetRelationships": {
+      "additionalProperties": true,
+      "properties": {
+        "nodes": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Nodes",
+          "type": "array"
+        },
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/RelationshipEdge"
+          },
+          "title": "Edges",
+          "type": "array"
+        }
+      },
+      "title": "AssetRelationships",
+      "type": "object"
+    },
+    "CertificateDetail": {
+      "additionalProperties": true,
+      "properties": {
+        "issuer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Issuer"
+        },
+        "subject": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject"
+        },
+        "san": {
+          "items": {
+            "type": "string"
+          },
+          "title": "San",
+          "type": "array"
+        },
+        "wildcard": {
+          "default": false,
+          "title": "Wildcard",
+          "type": "boolean"
+        },
+        "not_before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Not Before"
+        },
+        "not_after": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Not After"
+        },
+        "expiry": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expiry"
+        },
+        "public_key_algorithm": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Public Key Algorithm"
+        },
+        "signature_algorithm": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Signature Algorithm"
+        },
+        "certificate_chain": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Certificate Chain",
+          "type": "array"
+        },
+        "ocsp": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ocsp"
+        },
+        "hsts": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hsts"
+        },
+        "transparency_logged": {
+          "default": true,
+          "title": "Transparency Logged",
+          "type": "boolean"
+        },
+        "source": {
+          "default": "certificate_transparency",
+          "title": "Source",
+          "type": "string"
+        },
+        "raw": {
+          "additionalProperties": true,
+          "title": "Raw",
+          "type": "object"
+        }
+      },
+      "title": "CertificateDetail",
+      "type": "object"
+    },
+    "CertificateIntelligence": {
+      "additionalProperties": true,
+      "properties": {
+        "certificates": {
+          "items": {
+            "$ref": "#/$defs/CertificateDetail"
+          },
+          "title": "Certificates",
+          "type": "array"
+        },
+        "tls_observed": {
+          "default": false,
+          "title": "Tls Observed",
+          "type": "boolean"
+        }
+      },
+      "title": "CertificateIntelligence",
+      "type": "object"
+    },
+    "CloudDetection": {
+      "additionalProperties": true,
+      "properties": {
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "service": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Service"
+        },
+        "confidence": {
+          "default": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Category"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "CloudDetection",
+      "type": "object"
+    },
+    "CloudIntelligence": {
+      "additionalProperties": true,
+      "properties": {
+        "detections": {
+          "items": {
+            "$ref": "#/$defs/CloudDetection"
+          },
+          "title": "Detections",
+          "type": "array"
+        }
+      },
+      "title": "CloudIntelligence",
+      "type": "object"
+    },
+    "Confidence": {
+      "additionalProperties": true,
+      "properties": {
+        "overall": {
+          "default": 0.0,
+          "title": "Overall",
+          "type": "number"
+        },
+        "component_scores": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Component Scores",
+          "type": "object"
+        },
+        "reasoning": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasoning",
+          "type": "array"
+        },
+        "missing_data": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Data",
+          "type": "array"
+        },
+        "failed_adapters": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Failed Adapters",
+          "type": "array"
+        }
+      },
+      "title": "Confidence",
+      "type": "object"
+    },
+    "DnsIntelligence": {
+      "additionalProperties": true,
+      "properties": {
+        "A": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "A",
+          "type": "array"
+        },
+        "AAAA": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Aaaa",
+          "type": "array"
+        },
+        "MX": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Mx",
+          "type": "array"
+        },
+        "TXT": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Txt",
+          "type": "array"
+        },
+        "CAA": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Caa",
+          "type": "array"
+        },
+        "NS": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Ns",
+          "type": "array"
+        },
+        "SOA": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Soa",
+          "type": "array"
+        },
+        "SRV": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Srv",
+          "type": "array"
+        },
+        "PTR": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Ptr",
+          "type": "array"
+        },
+        "CNAME": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Cname",
+          "type": "array"
+        },
+        "dnssec": {
+          "additionalProperties": true,
+          "title": "Dnssec",
+          "type": "object"
+        },
+        "zone_transfer_status": {
+          "default": "not_tested_passive_only",
+          "title": "Zone Transfer Status",
+          "type": "string"
+        },
+        "ttl_analysis": {
+          "additionalProperties": true,
+          "title": "Ttl Analysis",
+          "type": "object"
+        }
+      },
+      "title": "DnsIntelligence",
+      "type": "object"
+    },
+    "EmailSecurity": {
+      "additionalProperties": true,
+      "properties": {
+        "spf": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spf"
+        },
+        "spf_present": {
+          "default": false,
+          "title": "Spf Present",
+          "type": "boolean"
+        },
+        "dkim": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dkim"
+        },
+        "dkim_present": {
+          "default": false,
+          "title": "Dkim Present",
+          "type": "boolean"
+        },
+        "dmarc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dmarc"
+        },
+        "dmarc_present": {
+          "default": false,
+          "title": "Dmarc Present",
+          "type": "boolean"
+        },
+        "mx": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Mx",
+          "type": "array"
+        },
+        "mail_provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mail Provider"
+        },
+        "email_security_score": {
+          "default": 0.0,
+          "title": "Email Security Score",
+          "type": "number"
+        },
+        "missing_configurations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Configurations",
+          "type": "array"
+        }
+      },
+      "title": "EmailSecurity",
+      "type": "object"
+    },
+    "InfrastructureIntelligence": {
+      "additionalProperties": true,
+      "properties": {
+        "ips": {
+          "items": {
+            "$ref": "#/$defs/InfrastructureIpEnrichment"
+          },
+          "title": "Ips",
+          "type": "array"
+        }
+      },
+      "title": "InfrastructureIntelligence",
+      "type": "object"
+    },
+    "InfrastructureIpEnrichment": {
+      "additionalProperties": true,
+      "properties": {
+        "ip": {
+          "title": "Ip",
+          "type": "string"
+        },
+        "asn": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asn"
+        },
+        "isp": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Isp"
+        },
+        "hosting_provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hosting Provider"
+        },
+        "organization": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Organization"
+        },
+        "country": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Country"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "city": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "City"
+        },
+        "latitude": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latitude"
+        },
+        "longitude": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Longitude"
+        },
+        "reverse_dns": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reverse Dns"
+        }
+      },
+      "required": [
+        "ip"
+      ],
+      "title": "InfrastructureIpEnrichment",
+      "type": "object"
+    },
+    "PassiveOsint": {
+      "additionalProperties": true,
+      "properties": {
+        "providers": {
+          "items": {
+            "$ref": "#/$defs/PassiveOsintProviderResult"
+          },
+          "title": "Providers",
+          "type": "array"
+        }
+      },
+      "title": "PassiveOsint",
+      "type": "object"
+    },
+    "PassiveOsintProviderResult": {
+      "additionalProperties": true,
+      "properties": {
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "status": {
+          "default": "skipped",
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "records_found": {
+          "default": 0,
+          "title": "Records Found",
+          "type": "integer"
+        },
+        "data": {
+          "additionalProperties": true,
+          "title": "Data",
+          "type": "object"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "PassiveOsintProviderResult",
+      "type": "object"
+    },
+    "PipelineRecommendation": {
+      "additionalProperties": true,
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "priority": {
+          "default": "medium",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "rationale": {
+          "default": "",
+          "title": "Rationale",
+          "type": "string"
+        },
+        "target_stage": {
+          "default": "",
+          "title": "Target Stage",
+          "type": "string"
+        },
+        "consumes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Consumes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "title": "PipelineRecommendation",
+      "type": "object"
+    },
+    "PipelineRecommendations": {
+      "additionalProperties": true,
+      "properties": {
+        "recommendations": {
+          "items": {
+            "$ref": "#/$defs/PipelineRecommendation"
+          },
+          "title": "Recommendations",
+          "type": "array"
+        }
+      },
+      "title": "PipelineRecommendations",
+      "type": "object"
+    },
+    "QualityMetrics": {
+      "additionalProperties": true,
+      "properties": {
+        "coverage_score": {
+          "default": 0.0,
+          "title": "Coverage Score",
+          "type": "number"
+        },
+        "discovery_score": {
+          "default": 0.0,
+          "title": "Discovery Score",
+          "type": "number"
+        },
+        "enrichment_score": {
+          "default": 0.0,
+          "title": "Enrichment Score",
+          "type": "number"
+        },
+        "confidence_score": {
+          "default": 0.0,
+          "title": "Confidence Score",
+          "type": "number"
+        },
+        "adapter_success_rate": {
+          "default": 0.0,
+          "title": "Adapter Success Rate",
+          "type": "number"
+        },
+        "missing_information": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Information",
+          "type": "array"
+        }
+      },
+      "title": "QualityMetrics",
+      "type": "object"
+    },
+    "RelationshipEdge": {
+      "additionalProperties": true,
+      "properties": {
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_type": {
+          "title": "Source Type",
+          "type": "string"
+        },
+        "target_id": {
+          "title": "Target Id",
+          "type": "string"
+        },
+        "target_type": {
+          "title": "Target Type",
+          "type": "string"
+        },
+        "relation": {
+          "title": "Relation",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 1.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_id",
+        "source_type",
+        "target_id",
+        "target_type",
+        "relation"
+      ],
+      "title": "RelationshipEdge",
+      "type": "object"
+    },
+    "ScanMetadata": {
+      "additionalProperties": true,
+      "properties": {
+        "scan_id": {
+          "format": "uuid",
+          "title": "Scan Id",
+          "type": "string"
+        },
+        "parent_scan_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Scan Id"
+        },
+        "pipeline_stage": {
+          "default": "target_intelligence",
+          "title": "Pipeline Stage",
+          "type": "string"
+        },
+        "scan_status": {
+          "default": "completed",
+          "title": "Scan Status",
+          "type": "string"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Started At"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        },
+        "execution_time": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Total gather duration in milliseconds",
+          "title": "Execution Time"
+        },
+        "workflow_version": {
+          "default": "1.0.0",
+          "title": "Workflow Version",
+          "type": "string"
+        },
+        "tool_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tool Versions",
+          "type": "object"
+        },
+        "adapter_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Adapter Versions",
+          "type": "object"
+        }
+      },
+      "title": "ScanMetadata",
+      "type": "object"
+    },
+    "SecurityHint": {
+      "additionalProperties": true,
+      "properties": {
+        "hint": {
+          "title": "Hint",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Category"
+        }
+      },
+      "required": [
+        "hint"
+      ],
+      "title": "SecurityHint",
+      "type": "object"
+    },
+    "SecurityIntelligenceHints": {
+      "additionalProperties": true,
+      "properties": {
+        "hints": {
+          "items": {
+            "$ref": "#/$defs/SecurityHint"
+          },
+          "title": "Hints",
+          "type": "array"
+        }
+      },
+      "title": "SecurityIntelligenceHints",
+      "type": "object"
+    },
+    "SubdomainIntelligence": {
+      "additionalProperties": true,
+      "properties": {
+        "discovered_subdomains": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Discovered Subdomains",
+          "type": "array"
+        },
+        "discovery_source": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Discovery Source",
+          "type": "array"
+        },
+        "discovery_timestamp": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Discovery Timestamp"
+        },
+        "wildcard_detection": {
+          "default": false,
+          "title": "Wildcard Detection",
+          "type": "boolean"
+        },
+        "duplicate_detection": {
+          "additionalProperties": true,
+          "title": "Duplicate Detection",
+          "type": "object"
+        }
+      },
+      "title": "SubdomainIntelligence",
+      "type": "object"
+    },
+    "TechnologyHint": {
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Category"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "TechnologyHint",
+      "type": "object"
+    },
+    "TechnologyHints": {
+      "additionalProperties": true,
+      "properties": {
+        "hints": {
+          "items": {
+            "$ref": "#/$defs/TechnologyHint"
+          },
+          "title": "Hints",
+          "type": "array"
+        }
+      },
+      "title": "TechnologyHints",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "description": "Canonical object passed through every Sentinel pipeline stage.",
+  "properties": {
+    "schema_version": {
+      "default": "2.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "object_type": {
+      "default": "asset_intelligence",
+      "title": "Object Type",
+      "type": "string"
+    },
+    "target": {
+      "additionalProperties": true,
+      "title": "Target",
+      "type": "object"
+    },
+    "organization": {
+      "additionalProperties": true,
+      "title": "Organization",
+      "type": "object"
+    },
+    "whois": {
+      "additionalProperties": true,
+      "title": "Whois",
+      "type": "object"
+    },
+    "asn": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Asn",
+      "type": "array"
+    },
+    "dns": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Dns",
+      "type": "array"
+    },
+    "certificates": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Certificates",
+      "type": "array"
+    },
+    "cloud": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Cloud",
+      "type": "array"
+    },
+    "related_domains": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Related Domains",
+      "type": "array"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    },
+    "confidence_score": {
+      "default": 0.0,
+      "title": "Confidence Score",
+      "type": "number"
+    },
+    "scan_metadata": {
+      "$ref": "#/$defs/ScanMetadata"
+    },
+    "asset": {
+      "$ref": "#/$defs/AssetInformation"
+    },
+    "subdomain_intelligence": {
+      "$ref": "#/$defs/SubdomainIntelligence"
+    },
+    "infrastructure": {
+      "$ref": "#/$defs/InfrastructureIntelligence"
+    },
+    "cloud_intelligence": {
+      "$ref": "#/$defs/CloudIntelligence"
+    },
+    "certificate_intelligence": {
+      "$ref": "#/$defs/CertificateIntelligence"
+    },
+    "technology_hints": {
+      "$ref": "#/$defs/TechnologyHints"
+    },
+    "email_security": {
+      "$ref": "#/$defs/EmailSecurity"
+    },
+    "passive_osint": {
+      "$ref": "#/$defs/PassiveOsint"
+    },
+    "dns_intelligence": {
+      "$ref": "#/$defs/DnsIntelligence"
+    },
+    "relationships": {
+      "$ref": "#/$defs/AssetRelationships"
+    },
+    "confidence": {
+      "$ref": "#/$defs/Confidence"
+    },
+    "pipeline_recommendations": {
+      "$ref": "#/$defs/PipelineRecommendations"
+    },
+    "quality_metrics": {
+      "$ref": "#/$defs/QualityMetrics"
+    },
+    "adapter_diagnostics": {
+      "$ref": "#/$defs/AdapterDiagnostics"
+    },
+    "security_hints": {
+      "$ref": "#/$defs/SecurityIntelligenceHints"
+    }
+  },
+  "title": "AssetIntelligenceObject",
+  "type": "object"
+}

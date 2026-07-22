@@ -11,6 +11,8 @@ SERVICES=(
   dashboard-backend
   scheduler
   notification-service
+  target-intelligence
+  asset-discovery
 )
 
 echo "==> Migrating Sentinel Core services"

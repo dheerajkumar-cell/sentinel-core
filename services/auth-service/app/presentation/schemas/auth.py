@@ -29,6 +29,15 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1)
 
 
+class VerifyPasswordRequest(BaseModel):
+    password: str = Field(min_length=1, description="Current account password")
+
+
+class VerifyPasswordResponse(BaseModel):
+    verified: bool = True
+    message: str = "Password confirmed"
+
+
 class RefreshRequest(BaseModel):
     refresh_token: str
 

@@ -47,6 +47,18 @@ ROUTE_TABLE: list[dict[str, str]] = [
         "env": "notification_service_url",
         "description": "Notifications API (upstream stub)",
     },
+    {
+        "name": "intelligence",
+        "prefix": "/api/v1/intelligence",
+        "env": "intelligence_service_url",
+        "description": "Target Intelligence API (Asset Discovery Stage 1)",
+    },
+    {
+        "name": "discovery",
+        "prefix": "/api/v1/discovery",
+        "env": "discovery_service_url",
+        "description": "Asset Discovery Engine (external attack surface discovery)",
+    },
 ]
 
 
@@ -58,6 +70,8 @@ def build_route_table(settings: Settings) -> list[UpstreamRoute]:
         "dashboard_service_url": settings.dashboard_service_url,
         "schedule_service_url": settings.schedule_service_url,
         "notification_service_url": settings.notification_service_url,
+        "intelligence_service_url": settings.intelligence_service_url,
+        "discovery_service_url": settings.discovery_service_url,
     }
     routes: list[UpstreamRoute] = []
     for entry in ROUTE_TABLE:

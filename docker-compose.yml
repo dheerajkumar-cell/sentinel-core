@@ -24,6 +24,10 @@ x-shared-env: &shared-env
   SCHEDULE_SERVICE_URL: http://scheduler:8004
   SCHEDULER_URL: http://scheduler:8004
   NOTIFICATION_SERVICE_URL: http://notification-service:8005
+  INTELLIGENCE_SERVICE_URL: http://target-intelligence:8006
+  TARGET_INTELLIGENCE_URL: http://target-intelligence:8006
+  DISCOVERY_SERVICE_URL: http://asset-discovery:8007
+  ASSET_DISCOVERY_URL: http://asset-discovery:8007
 
 
 services:
@@ -195,6 +199,74 @@ services:
       retries: 10
       start_period: 20s
 
+  target-intelligence:
+    build:
+      context: .
+      dockerfile: services/target-intelligence/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: target-intelligence
+      SERVICE_PORT: "8006"
+      CRT_SH_BASE_URL: https://crt.sh
+      BGPVIEW_BASE_URL: https://api.bgpview.io
+      RDAP_BASE_URL: https://rdap.org
+      TI_HTTP_TIMEOUT_SECONDS: "12"
+      TI_CACHE_TTL_SECONDS: "3600"
+      TI_RATE_LIMIT_PER_MINUTE: "30"
+      # Optional passive OSINT providers
+      SHODAN_API_KEY: ${SHODAN_API_KEY:-}
+      CENSYS_API_ID: ${CENSYS_API_ID:-}
+      CENSYS_API_SECRET: ${CENSYS_API_SECRET:-}
+    ports:
+      - "8006:8006"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8006/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
+  asset-discovery:
+    build:
+      context: .
+      dockerfile: services/asset-discovery/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: asset-discovery
+      SERVICE_PORT: "8007"
+      CRT_SH_BASE_URL: https://crt.sh
+      BGPVIEW_BASE_URL: https://api.bgpview.io
+      AD_HTTP_TIMEOUT_SECONDS: "20"
+      AD_CACHE_TTL_SECONDS: "3600"
+      AD_WORKER_CONCURRENCY: "4"
+      AD_DNS_BRUTE_ENABLED: "true"
+      SECURITYTRAILS_API_KEY: ${SECURITYTRAILS_API_KEY:-}
+      CHAOS_API_KEY: ${CHAOS_API_KEY:-}
+      OTX_API_KEY: ${OTX_API_KEY:-}
+      URLSCAN_API_KEY: ${URLSCAN_API_KEY:-}
+    ports:
+      - "8007:8007"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8007/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
   api-gateway:
     build:
       context: .
@@ -208,6 +280,8 @@ services:
       DASHBOARD_BACKEND_URL: http://dashboard-backend:8003
       SCHEDULER_URL: http://scheduler:8004
       NOTIFICATION_SERVICE_URL: http://notification-service:8005
+      INTELLIGENCE_SERVICE_URL: http://target-intelligence:8006
+      DISCOVERY_SERVICE_URL: http://asset-discovery:8007
     ports:
       - "8000:8000"
     depends_on:
@@ -220,6 +294,10 @@ services:
       scheduler:
         condition: service_healthy
       notification-service:
+        condition: service_healthy
+      target-intelligence:
+        condition: service_healthy
+      asset-discovery:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health/live || exit 1"]

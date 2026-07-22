@@ -1,0 +1,893 @@
+{
+  "schema_version": "2.0.0",
+  "object_type": "asset_intelligence",
+  "target": {
+    "value": "example.com",
+    "kind": "domain",
+    "organization_name": "Example Org"
+  },
+  "organization": {
+    "name": "Example Org",
+    "country": "US",
+    "known_domains": [
+      "example.com"
+    ]
+  },
+  "whois": {
+    "registrar": "Reserved",
+    "name_servers": [
+      "a.iana-servers.net",
+      "b.iana-servers.net"
+    ]
+  },
+  "asn": [
+    {
+      "asn": 13335,
+      "name": "CLOUDFLARENET",
+      "owner": "Cloudflare",
+      "country": "US",
+      "isp": "Cloudflare"
+    }
+  ],
+  "dns": [
+    {
+      "type": "A",
+      "name": "example.com",
+      "value": "93.184.216.34",
+      "ttl": 300
+    },
+    {
+      "type": "AAAA",
+      "name": "example.com",
+      "value": "2606:2800:220:1:248:1893:25c8:1946",
+      "ttl": 300
+    },
+    {
+      "type": "MX",
+      "name": "example.com",
+      "value": "0 .",
+      "ttl": 300
+    },
+    {
+      "type": "TXT",
+      "name": "example.com",
+      "value": "\"v=spf1 -all\"",
+      "ttl": 300
+    },
+    {
+      "type": "TXT",
+      "name": "_dmarc.example.com",
+      "value": "\"v=DMARC1; p=reject;\"",
+      "ttl": 300
+    },
+    {
+      "type": "NS",
+      "name": "example.com",
+      "value": "a.iana-servers.net.",
+      "ttl": 300
+    },
+    {
+      "type": "CAA",
+      "name": "example.com",
+      "value": "0 issue \"letsencrypt.org\"",
+      "ttl": 300
+    }
+  ],
+  "certificates": [
+    {
+      "issuer": "Test CA",
+      "common_name": "example.com",
+      "name_value": [
+        "example.com",
+        "*.example.com",
+        "www.example.com"
+      ],
+      "wildcard": true,
+      "not_before": "2024-01-01",
+      "not_after": "2025-01-01",
+      "public_key_algorithm": "RSA",
+      "signature_algorithm": "sha256WithRSAEncryption"
+    }
+  ],
+  "cloud": [
+    {
+      "provider": "Cloudflare",
+      "service": "CDN/WAF",
+      "confidence": 0.62,
+      "evidence": [
+        "cloudflare"
+      ],
+      "category": "cdn"
+    },
+    {
+      "provider": "Cloudflare",
+      "service": "WAF",
+      "confidence": 0.62,
+      "evidence": [
+        "cloudflare"
+      ],
+      "category": "waf"
+    },
+    {
+      "provider": "Cloudflare",
+      "service": "cdn",
+      "confidence": 0.8,
+      "evidence": [
+        "cloudflare"
+      ],
+      "category": "cdn"
+    }
+  ],
+  "related_domains": [
+    "www.example.com",
+    "api.example.com"
+  ],
+  "metadata": {
+    "adapters": {
+      "dns": {
+        "count": 7,
+        "dnssec": {
+          "enabled": false
+        },
+        "status": "ok"
+      },
+      "whois": {
+        "sources": [
+          "rdap"
+        ],
+        "status": "ok"
+      },
+      "certificates": {
+        "count": 1,
+        "status": "ok"
+      },
+      "asn": {
+        "count": 1,
+        "status": "ok"
+      },
+      "passive_osint": {
+        "providers": {
+          "shodan": {
+            "enabled": false,
+            "reason": "missing_api_key"
+          },
+          "censys": {
+            "enabled": false,
+            "reason": "missing_api_key"
+          },
+          "urlscan": {
+            "enabled": false,
+            "reason": "missing_api_key_or_not_configured"
+          },
+          "threatfox": {
+            "enabled": false,
+            "reason": "missing_api_key_or_not_configured"
+          },
+          "virustotal": {
+            "enabled": false,
+            "reason": "missing_api_key_or_not_configured"
+          },
+          "securitytrails": {
+            "enabled": false,
+            "reason": "missing_api_key_or_not_configured"
+          },
+          "fofa": {
+            "enabled": false,
+            "reason": "missing_api_key_or_not_configured"
+          },
+          "binaryedge": {
+            "enabled": false,
+            "reason": "missing_api_key_or_not_configured"
+          }
+        }
+      }
+    },
+    "schema_version": "2.0.0",
+    "object_type": "asset_intelligence",
+    "cache_hit": false
+  },
+  "confidence_score": 0.82,
+  "scan_metadata": {
+    "scan_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "parent_scan_id": null,
+    "pipeline_stage": "target_intelligence",
+    "scan_status": "completed",
+    "started_at": "2026-07-21T10:00:00Z",
+    "completed_at": "2026-07-21T10:00:02.500000Z",
+    "execution_time": 2500.0,
+    "workflow_version": "2.0.0",
+    "tool_versions": {
+      "sentinel_target_intelligence": "2.0.0"
+    },
+    "adapter_versions": {
+      "dns": "1.1.0",
+      "whois": "1.1.0",
+      "asn": "1.1.0",
+      "certificates": "1.1.0",
+      "cloud": "1.2.0",
+      "organization": "1.1.0",
+      "passive_osint": "1.2.0",
+      "enrichment": "2.0.0"
+    }
+  },
+  "asset": {
+    "asset_id": "97fb71c1-3560-4623-ab34-b4f6ae4a1327",
+    "asset_type": "domain",
+    "root_domain": "example.com",
+    "fqdn": "example.com",
+    "ip_addresses": [
+      "93.184.216.34"
+    ],
+    "ipv6_addresses": [
+      "2606:2800:220:1:248:1893:25c8:1946"
+    ],
+    "reverse_dns": [],
+    "asset_tags": [
+      "passive_intel",
+      "pipeline_stage:target_intelligence"
+    ],
+    "asset_owner": "Example Org",
+    "environment": null,
+    "business_unit": null
+  },
+  "subdomain_intelligence": {
+    "discovered_subdomains": [
+      "api.example.com",
+      "www.example.com"
+    ],
+    "discovery_source": [
+      "certificate_transparency",
+      "related_domains"
+    ],
+    "discovery_timestamp": "2026-07-21T10:15:56.359076Z",
+    "wildcard_detection": true,
+    "duplicate_detection": {
+      "duplicates": {},
+      "unique_count": 2
+    }
+  },
+  "infrastructure": {
+    "ips": [
+      {
+        "ip": "93.184.216.34",
+        "asn": 13335,
+        "isp": "CLOUDFLARENET",
+        "hosting_provider": "Cloudflare",
+        "organization": "Cloudflare",
+        "country": "US",
+        "region": null,
+        "city": null,
+        "latitude": null,
+        "longitude": null,
+        "reverse_dns": null
+      },
+      {
+        "ip": "2606:2800:220:1:248:1893:25c8:1946",
+        "asn": 13335,
+        "isp": "CLOUDFLARENET",
+        "hosting_provider": "Cloudflare",
+        "organization": "Cloudflare",
+        "country": "US",
+        "region": null,
+        "city": null,
+        "latitude": null,
+        "longitude": null,
+        "reverse_dns": null
+      }
+    ]
+  },
+  "cloud_intelligence": {
+    "detections": [
+      {
+        "provider": "Cloudflare",
+        "service": "CDN/WAF",
+        "confidence": 0.62,
+        "evidence": [
+          "cloudflare"
+        ],
+        "category": "cdn"
+      },
+      {
+        "provider": "Cloudflare",
+        "service": "WAF",
+        "confidence": 0.62,
+        "evidence": [
+          "cloudflare"
+        ],
+        "category": "waf"
+      },
+      {
+        "provider": "Cloudflare",
+        "service": "cdn",
+        "confidence": 0.8,
+        "evidence": [
+          "cloudflare"
+        ],
+        "category": "cdn"
+      }
+    ]
+  },
+  "certificate_intelligence": {
+    "certificates": [
+      {
+        "issuer": "Test CA",
+        "subject": "example.com",
+        "san": [
+          "example.com",
+          "*.example.com",
+          "www.example.com"
+        ],
+        "wildcard": true,
+        "not_before": "2024-01-01",
+        "not_after": "2025-01-01",
+        "expiry": "2025-01-01",
+        "public_key_algorithm": "RSA",
+        "signature_algorithm": "sha256WithRSAEncryption",
+        "certificate_chain": [],
+        "ocsp": null,
+        "hsts": null,
+        "transparency_logged": true,
+        "source": "certificate_transparency",
+        "raw": {
+          "issuer": "Test CA",
+          "common_name": "example.com",
+          "name_value": [
+            "example.com",
+            "*.example.com",
+            "www.example.com"
+          ],
+          "wildcard": true,
+          "not_before": "2024-01-01",
+          "not_after": "2025-01-01",
+          "public_key_algorithm": "RSA",
+          "signature_algorithm": "sha256WithRSAEncryption"
+        }
+      }
+    ],
+    "tls_observed": true
+  },
+  "technology_hints": {
+    "hints": []
+  },
+  "email_security": {
+    "spf": "\"v=spf1 -all\"",
+    "spf_present": true,
+    "dkim": null,
+    "dkim_present": false,
+    "dmarc": "\"v=DMARC1; p=reject;\"",
+    "dmarc_present": true,
+    "mx": [
+      "0 ."
+    ],
+    "mail_provider": null,
+    "email_security_score": 0.8,
+    "missing_configurations": [
+      "DKIM"
+    ]
+  },
+  "passive_osint": {
+    "providers": [
+      {
+        "provider": "shodan",
+        "enabled": false,
+        "status": "skipped",
+        "reason": "missing_api_key",
+        "records_found": 0,
+        "data": {}
+      },
+      {
+        "provider": "censys",
+        "enabled": false,
+        "status": "skipped",
+        "reason": "missing_api_key",
+        "records_found": 0,
+        "data": {}
+      },
+      {
+        "provider": "urlscan",
+        "enabled": false,
+        "status": "skipped",
+        "reason": "missing_api_key_or_not_configured",
+        "records_found": 0,
+        "data": {}
+      },
+      {
+        "provider": "threatfox",
+        "enabled": false,
+        "status": "skipped",
+        "reason": "missing_api_key_or_not_configured",
+        "records_found": 0,
+        "data": {}
+      },
+      {
+        "provider": "virustotal",
+        "enabled": false,
+        "status": "skipped",
+        "reason": "missing_api_key_or_not_configured",
+        "records_found": 0,
+        "data": {}
+      },
+      {
+        "provider": "securitytrails",
+        "enabled": false,
+        "status": "skipped",
+        "reason": "missing_api_key_or_not_configured",
+        "records_found": 0,
+        "data": {}
+      },
+      {
+        "provider": "fofa",
+        "enabled": false,
+        "status": "skipped",
+        "reason": "missing_api_key_or_not_configured",
+        "records_found": 0,
+        "data": {}
+      },
+      {
+        "provider": "binaryedge",
+        "enabled": false,
+        "status": "skipped",
+        "reason": "missing_api_key_or_not_configured",
+        "records_found": 0,
+        "data": {}
+      }
+    ]
+  },
+  "dns_intelligence": {
+    "A": [
+      {
+        "type": "A",
+        "name": "example.com",
+        "value": "93.184.216.34",
+        "ttl": 300
+      }
+    ],
+    "AAAA": [
+      {
+        "type": "AAAA",
+        "name": "example.com",
+        "value": "2606:2800:220:1:248:1893:25c8:1946",
+        "ttl": 300
+      }
+    ],
+    "MX": [
+      {
+        "type": "MX",
+        "name": "example.com",
+        "value": "0 .",
+        "ttl": 300
+      }
+    ],
+    "TXT": [
+      {
+        "type": "TXT",
+        "name": "example.com",
+        "value": "\"v=spf1 -all\"",
+        "ttl": 300
+      },
+      {
+        "type": "TXT",
+        "name": "_dmarc.example.com",
+        "value": "\"v=DMARC1; p=reject;\"",
+        "ttl": 300
+      }
+    ],
+    "CAA": [
+      {
+        "type": "CAA",
+        "name": "example.com",
+        "value": "0 issue \"letsencrypt.org\"",
+        "ttl": 300
+      }
+    ],
+    "NS": [
+      {
+        "type": "NS",
+        "name": "example.com",
+        "value": "a.iana-servers.net.",
+        "ttl": 300
+      }
+    ],
+    "SOA": [],
+    "SRV": [],
+    "PTR": [],
+    "CNAME": [],
+    "dnssec": {
+      "enabled": false
+    },
+    "zone_transfer_status": "not_tested_passive_only",
+    "ttl_analysis": {
+      "min": 300,
+      "max": 300,
+      "avg": 300.0,
+      "count": 7
+    }
+  },
+  "relationships": {
+    "nodes": [
+      {
+        "id": "domain:example.com",
+        "type": "domain",
+        "label": "example.com"
+      },
+      {
+        "id": "org:Example Org",
+        "type": "organization",
+        "label": "Example Org"
+      },
+      {
+        "id": "subdomain:api.example.com",
+        "type": "subdomain",
+        "label": "api.example.com"
+      },
+      {
+        "id": "subdomain:www.example.com",
+        "type": "subdomain",
+        "label": "www.example.com"
+      },
+      {
+        "id": "ip:93.184.216.34",
+        "type": "ip",
+        "label": "93.184.216.34"
+      },
+      {
+        "id": "ip:2606:2800:220:1:248:1893:25c8:1946",
+        "type": "ip",
+        "label": "2606:2800:220:1:248:1893:25c8:1946"
+      },
+      {
+        "id": "asn:13335",
+        "type": "asn",
+        "label": "CLOUDFLARENET"
+      },
+      {
+        "id": "cloud:Cloudflare:CDN/WAF",
+        "type": "cloud_provider",
+        "label": "Cloudflare/CDN/WAF"
+      },
+      {
+        "id": "cloud:Cloudflare:WAF",
+        "type": "cloud_provider",
+        "label": "Cloudflare/WAF"
+      },
+      {
+        "id": "cloud:Cloudflare:cdn",
+        "type": "cloud_provider",
+        "label": "Cloudflare/cdn"
+      },
+      {
+        "id": "cert:example.com",
+        "type": "certificate",
+        "label": "example.com"
+      },
+      {
+        "id": "asset:97fb71c1-3560-4623-ab34-b4f6ae4a1327",
+        "type": "asset",
+        "label": "97fb71c1-3560-4623-ab34-b4f6ae4a1327"
+      }
+    ],
+    "edges": [
+      {
+        "source_id": "domain:example.com",
+        "source_type": "domain",
+        "target_id": "org:Example Org",
+        "target_type": "organization",
+        "relation": "owned_by",
+        "confidence": 1.0,
+        "evidence": []
+      },
+      {
+        "source_id": "domain:example.com",
+        "source_type": "domain",
+        "target_id": "subdomain:api.example.com",
+        "target_type": "subdomain",
+        "relation": "has_subdomain",
+        "confidence": 1.0,
+        "evidence": []
+      },
+      {
+        "source_id": "domain:example.com",
+        "source_type": "domain",
+        "target_id": "subdomain:www.example.com",
+        "target_type": "subdomain",
+        "relation": "has_subdomain",
+        "confidence": 1.0,
+        "evidence": []
+      },
+      {
+        "source_id": "domain:example.com",
+        "source_type": "domain",
+        "target_id": "ip:93.184.216.34",
+        "target_type": "ip",
+        "relation": "resolves_to",
+        "confidence": 1.0,
+        "evidence": []
+      },
+      {
+        "source_id": "domain:example.com",
+        "source_type": "domain",
+        "target_id": "ip:2606:2800:220:1:248:1893:25c8:1946",
+        "target_type": "ip",
+        "relation": "resolves_to",
+        "confidence": 1.0,
+        "evidence": []
+      },
+      {
+        "source_id": "ip:93.184.216.34",
+        "source_type": "ip",
+        "target_id": "asn:13335",
+        "target_type": "asn",
+        "relation": "announced_by",
+        "confidence": 1.0,
+        "evidence": []
+      },
+      {
+        "source_id": "ip:2606:2800:220:1:248:1893:25c8:1946",
+        "source_type": "ip",
+        "target_id": "asn:13335",
+        "target_type": "asn",
+        "relation": "announced_by",
+        "confidence": 1.0,
+        "evidence": []
+      },
+      {
+        "source_id": "domain:example.com",
+        "source_type": "domain",
+        "target_id": "cloud:Cloudflare:CDN/WAF",
+        "target_type": "cloud_provider",
+        "relation": "hosted_on",
+        "confidence": 0.62,
+        "evidence": [
+          "cloudflare"
+        ]
+      },
+      {
+        "source_id": "domain:example.com",
+        "source_type": "domain",
+        "target_id": "cloud:Cloudflare:WAF",
+        "target_type": "cloud_provider",
+        "relation": "hosted_on",
+        "confidence": 0.62,
+        "evidence": [
+          "cloudflare"
+        ]
+      },
+      {
+        "source_id": "domain:example.com",
+        "source_type": "domain",
+        "target_id": "cloud:Cloudflare:cdn",
+        "target_type": "cloud_provider",
+        "relation": "hosted_on",
+        "confidence": 0.8,
+        "evidence": [
+          "cloudflare"
+        ]
+      },
+      {
+        "source_id": "domain:example.com",
+        "source_type": "domain",
+        "target_id": "cert:example.com",
+        "target_type": "certificate",
+        "relation": "secured_by",
+        "confidence": 1.0,
+        "evidence": []
+      }
+    ]
+  },
+  "confidence": {
+    "overall": 0.82,
+    "component_scores": {
+      "whois": 0.2,
+      "dns": 0.15000000000000002,
+      "certificates": 0.02,
+      "asn": 0.15,
+      "cloud": 0.1,
+      "email_security": 0.08000000000000002,
+      "organization": 0.1
+    },
+    "reasoning": [
+      "whois contributed 0.200",
+      "dns contributed 0.150",
+      "certificates contributed 0.020",
+      "asn contributed 0.150",
+      "cloud contributed 0.100",
+      "email_security contributed 0.080",
+      "organization contributed 0.100"
+    ],
+    "missing_data": [
+      "email:DKIM"
+    ],
+    "failed_adapters": []
+  },
+  "pipeline_recommendations": {
+    "recommendations": [
+      {
+        "action": "Run Subdomain Enumeration",
+        "priority": "high",
+        "rationale": "Expand attack surface from CT and DNS related names",
+        "target_stage": "infrastructure_discovery",
+        "consumes": [
+          "subdomain_intelligence",
+          "dns_intelligence"
+        ]
+      },
+      {
+        "action": "Run Port Scan",
+        "priority": "high",
+        "rationale": "Resolved IPs available for infrastructure discovery",
+        "target_stage": "port_scanner",
+        "consumes": [
+          "asset.ip_addresses",
+          "infrastructure"
+        ]
+      },
+      {
+        "action": "Run HTTP Fingerprinting",
+        "priority": "medium",
+        "rationale": "Web services likely present on resolved hosts",
+        "target_stage": "fingerprinting",
+        "consumes": [
+          "asset",
+          "technology_hints"
+        ]
+      },
+      {
+        "action": "Run TLS Scan",
+        "priority": "medium",
+        "rationale": "Validate live TLS configuration beyond CT data",
+        "target_stage": "fingerprinting",
+        "consumes": [
+          "certificate_intelligence"
+        ]
+      },
+      {
+        "action": "Run Screenshot Collection",
+        "priority": "low",
+        "rationale": "Capture visual evidence for reporting",
+        "target_stage": "fingerprinting",
+        "consumes": [
+          "asset.fqdn"
+        ]
+      },
+      {
+        "action": "Run Vulnerability Scan",
+        "priority": "medium",
+        "rationale": "Deferred until ports/services are known",
+        "target_stage": "vulnerability",
+        "consumes": [
+          "port_scan_results"
+        ]
+      },
+      {
+        "action": "Run Threat Intelligence",
+        "priority": "medium",
+        "rationale": "Correlate domains/IPs with threat feeds",
+        "target_stage": "threat_intelligence",
+        "consumes": [
+          "asset",
+          "passive_osint",
+          "related_domains"
+        ]
+      },
+      {
+        "action": "Review Email Security Configuration",
+        "priority": "high",
+        "rationale": "Missing: DKIM",
+        "target_stage": "risk_engine",
+        "consumes": [
+          "email_security"
+        ]
+      },
+      {
+        "action": "Enumerate CDN/WAF edge configuration",
+        "priority": "low",
+        "rationale": "CDN/WAF fingerprints detected passively",
+        "target_stage": "infrastructure_discovery",
+        "consumes": [
+          "cloud_intelligence"
+        ]
+      },
+      {
+        "action": "Validate wildcard DNS carefully",
+        "priority": "medium",
+        "rationale": "Wildcard certificates/domains detected \u2014 avoid false positives",
+        "target_stage": "infrastructure_discovery",
+        "consumes": [
+          "subdomain_intelligence"
+        ]
+      }
+    ]
+  },
+  "quality_metrics": {
+    "coverage_score": 0.64,
+    "discovery_score": 0.1,
+    "enrichment_score": 1.0,
+    "confidence_score": 0.82,
+    "adapter_success_rate": 1.0,
+    "missing_information": [
+      "email:DKIM"
+    ]
+  },
+  "adapter_diagnostics": {
+    "adapters": [
+      {
+        "adapter": "dns",
+        "execution_time_ms": 12.0,
+        "status": "ok",
+        "errors": [],
+        "warnings": [],
+        "retry_count": 0,
+        "records_found": 7,
+        "cache_status": "miss"
+      },
+      {
+        "adapter": "whois",
+        "execution_time_ms": 40.0,
+        "status": "ok",
+        "errors": [],
+        "warnings": [],
+        "retry_count": 0,
+        "records_found": 1,
+        "cache_status": "miss"
+      },
+      {
+        "adapter": "certificates",
+        "execution_time_ms": 120.0,
+        "status": "ok",
+        "errors": [],
+        "warnings": [],
+        "retry_count": 0,
+        "records_found": 1,
+        "cache_status": "miss"
+      },
+      {
+        "adapter": "asn",
+        "execution_time_ms": 55.0,
+        "status": "ok",
+        "errors": [],
+        "warnings": [],
+        "retry_count": 0,
+        "records_found": 1,
+        "cache_status": "miss"
+      },
+      {
+        "adapter": "passive_osint",
+        "execution_time_ms": 2.0,
+        "status": "ok",
+        "errors": [],
+        "warnings": [],
+        "retry_count": 0,
+        "records_found": 1,
+        "cache_status": "miss"
+      }
+    ]
+  },
+  "security_hints": {
+    "hints": [
+      {
+        "hint": "Possible Cloudflare CDN/WAF",
+        "confidence": 0.62,
+        "evidence": [
+          "cloudflare"
+        ],
+        "category": "cdn"
+      },
+      {
+        "hint": "Possible Cloudflare WAF",
+        "confidence": 0.62,
+        "evidence": [
+          "cloudflare"
+        ],
+        "category": "waf"
+      },
+      {
+        "hint": "Possible Cloudflare cdn",
+        "confidence": 0.8,
+        "evidence": [
+          "cloudflare"
+        ],
+        "category": "cdn"
+      }
+    ]
+  }
+}

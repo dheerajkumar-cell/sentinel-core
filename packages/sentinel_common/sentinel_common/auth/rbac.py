@@ -40,6 +40,10 @@ PERMISSIONS: frozenset[str] = frozenset(
         "dashboard:read",
         "dashboard:write",
         "reports:export",
+        "intelligence:read",
+        "intelligence:write",
+        "discovery:read",
+        "discovery:write",
     }
 )
 
@@ -52,6 +56,8 @@ PERMISSION_GROUPS: dict[str, frozenset[str]] = {
     "schedules:*": frozenset(p for p in PERMISSIONS if p.startswith("schedules:")),
     "notifications:*": frozenset(p for p in PERMISSIONS if p.startswith("notifications:")),
     "dashboard:*": frozenset(p for p in PERMISSIONS if p.startswith("dashboard:")),
+    "intelligence:*": frozenset(p for p in PERMISSIONS if p.startswith("intelligence:")),
+    "discovery:*": frozenset(p for p in PERMISSIONS if p.startswith("discovery:")),
     "reports:export": frozenset({"reports:export"}),
 }
 
@@ -86,6 +92,10 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "dashboard:read",
             "dashboard:write",
             "reports:export",
+            "intelligence:read",
+            "intelligence:write",
+            "discovery:read",
+            "discovery:write",
         }
     ),
     Role.ANALYST: frozenset(
@@ -102,6 +112,10 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "notifications:read",
             "dashboard:read",
             "reports:export",
+            "intelligence:read",
+            "intelligence:write",
+            "discovery:read",
+            "discovery:write",
         }
     ),
     Role.VIEWER: frozenset(
@@ -112,6 +126,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "schedules:read",
             "notifications:read",
             "dashboard:read",
+            "intelligence:read",
+            "discovery:read",
         }
     ),
     Role.AUDITOR: frozenset(
@@ -124,6 +140,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "notifications:read",
             "dashboard:read",
             "reports:export",
+            "intelligence:read",
+            "discovery:read",
         }
     ),
 }

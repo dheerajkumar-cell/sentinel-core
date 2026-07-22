@@ -67,7 +67,9 @@ def require_permissions(*required: str) -> Callable[..., TokenPayload]:
     async def _dependency(
         user: Annotated[TokenPayload, Depends(get_current_user)],
     ) -> TokenPayload:
-        effective = set(user.permissions) or permissions_for_roles(user.roles)
+        # Union token claims with current role defaults so newly added
+        # permissions (e.g. discovery:write) apply without waiting for re-login.
+        effective = set(user.permissions) | permissions_for_roles(user.roles)
         if not has_all_permissions(effective, required):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

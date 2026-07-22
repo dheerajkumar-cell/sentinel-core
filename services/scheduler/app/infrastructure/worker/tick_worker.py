@@ -1,4 +1,4 @@
-"""Background tick worker — publishes schedule.trigger (no scanner execution)."""
+"""Background tick worker — publishes schedule.trigger and creates scan jobs."""
 
 from __future__ import annotations
 
@@ -7,10 +7,13 @@ import json
 from datetime import datetime, timezone
 from typing import Optional
 
+import httpx
 from sqlalchemy import select
 
+from app.application.schedule_timing import advance_after_run
 from app.core.config import Settings
 from app.infrastructure.persistence.models import ScheduleModel
+from sentinel_common.auth.jwt import create_access_token
 from sentinel_common.database import get_session_factory
 from sentinel_common.logging import get_logger
 from sentinel_common.messaging import RK_SCHEDULE_TRIGGER, MessageBus
@@ -49,6 +52,48 @@ class ScheduleTickWorker:
             except asyncio.TimeoutError:
                 continue
 
+    async def _create_scan(self, *, name: str, target: str, schedule_id: str) -> None:
+        base = (self._settings.scan_service_url or "").rstrip("/")
+        if not base:
+            logger.info("schedule_scan_skipped_no_orchestrator_url", schedule_id=schedule_id)
+            return
+        token = create_access_token(
+            subject=f"scheduler:{schedule_id}",
+            email="scheduler@sentinel.local",
+            roles=["scheduler"],
+            permissions=["scans:write", "scans:read"],
+            expires_minutes=5,
+        )
+        payload = {
+            "name": name,
+            "target": target,
+            "metadata": {
+                "source": "scheduler",
+                "schedule_id": schedule_id,
+            },
+        }
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                res = await client.post(
+                    f"{base}/api/v1/scans",
+                    json=payload,
+                    headers={
+                        "Authorization": f"Bearer {token}",
+                        "Content-Type": "application/json",
+                    },
+                )
+            if res.is_success:
+                logger.info("schedule_scan_created", schedule_id=schedule_id, status=res.status_code)
+            else:
+                logger.warning(
+                    "schedule_scan_create_failed",
+                    schedule_id=schedule_id,
+                    status=res.status_code,
+                    body=res.text[:300],
+                )
+        except Exception as exc:
+            logger.warning("schedule_scan_create_error", schedule_id=schedule_id, error=str(exc))
+
     async def _tick(self) -> None:
         factory = get_session_factory()
         now = datetime.now(timezone.utc)
@@ -83,9 +128,17 @@ class ScheduleTickWorker:
                         )
                 else:
                     logger.info("schedule_trigger_skipped_no_broker", schedule_id=str(row.id))
-                # Placeholder: push next_run_at +24h (real cron evaluation deferred)
-                from datetime import timedelta
 
+                await self._create_scan(
+                    name=f"[scheduled] {row.name}",
+                    target=row.target,
+                    schedule_id=str(row.id),
+                )
+
+                next_run, still_enabled = advance_after_run(
+                    row.cron_expression, dict(row.meta or {}), now
+                )
                 row.last_run_at = now
-                row.next_run_at = now + timedelta(hours=24)
+                row.next_run_at = next_run
+                row.enabled = still_enabled
             await session.commit()

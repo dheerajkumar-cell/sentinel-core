@@ -15,7 +15,7 @@ Enterprise security research platform — microservices control plane with JWT/R
                  └──────┬──────┘
       ┌─────────┬───────┼───────┬──────────┬────────────┐
       ▼         ▼       ▼       ▼          ▼            ▼
-   Auth:8001  Orch:8002 Dash:8003 Sched:8004  Notify:8005
+   Auth:8001  Orch:8002 Dash:8003 Sched:8004  Notify:8005  Intel:8006
       │         │       │       │          │
       └────┬────┴───┬───┴───┬───┴────┬─────┘
            ▼        ▼       ▼        ▼
@@ -34,6 +34,7 @@ See [docs/architecture.md](docs/architecture.md) for workflow stages, events, se
 | dashboard-backend | 8003 | Overview / findings stubs |
 | scheduler | 8004 | Cron schedules + trigger events |
 | notification-service | 8005 | Notification records (stub delivery) |
+| target-intelligence | 8006 | Target intelligence (Asset Discovery Stage 1) |
 | frontend | 3000 | Login + dashboard UI |
 | postgres | 5432 | Multi-schema DB |
 | redis | 6379 | Cache / sessions |

@@ -30,8 +30,12 @@ async def create_schedule(
 ) -> ScheduleResponse:
     sched = await ManageSchedules(session).create(
         name=body.name,
-        cron_expression=body.cron_expression,
         target=body.target,
+        schedule_type=body.schedule_type,
+        cron_expression=body.cron_expression,
+        run_at=body.run_at,
+        interval_value=body.interval_value,
+        interval_unit=body.interval_unit,
         enabled=body.enabled,
         created_by=user.sub,
         metadata=body.metadata,

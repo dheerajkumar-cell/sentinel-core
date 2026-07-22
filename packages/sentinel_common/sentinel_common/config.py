@@ -68,6 +68,18 @@ class Settings(BaseSettings):
         default="http://localhost:8005",
         validation_alias="NOTIFICATION_SERVICE_URL",
     )
+    intelligence_service_url: str = Field(
+        default="http://localhost:8006",
+        validation_alias=AliasChoices(
+            "INTELLIGENCE_SERVICE_URL", "TARGET_INTELLIGENCE_URL"
+        ),
+    )
+    discovery_service_url: str = Field(
+        default="http://localhost:8007",
+        validation_alias=AliasChoices(
+            "DISCOVERY_SERVICE_URL", "ASSET_DISCOVERY_URL"
+        ),
+    )
     api_gateway_url: str = Field(
         default="http://localhost:8000", validation_alias="API_GATEWAY_URL"
     )

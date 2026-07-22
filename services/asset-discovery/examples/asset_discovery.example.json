@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.0.0",
+  "object_type": "asset_discovery",
+  "scan_metadata": {
+    "scan_id": "11111111-2222-3333-4444-555555555555",
+    "pipeline_stage": "asset_discovery",
+    "scan_status": "completed",
+    "workflow_version": "1.0.0",
+    "plugins_run": ["crt_sh", "rapiddns", "dns_brute"],
+    "plugins_skipped": ["subfinder", "chaos", "securitytrails"],
+    "plugins_failed": []
+  },
+  "target": {
+    "value": "example.com",
+    "kind": "domain",
+    "organization_name": "Example Org"
+  },
+  "root_domain": {
+    "domain": "example.com",
+    "sources": ["crt_sh", "rapiddns"]
+  },
+  "subdomains": [
+    {
+      "hostname": "www",
+      "root_domain": "example.com",
+      "fqdn": "www.example.com",
+      "discovery_source": ["crt_sh", "rapiddns"],
+      "confidence": 0.9,
+      "status": "resolved",
+      "resolved_ips": ["93.184.216.34"]
+    }
+  ],
+  "related_domains": ["example.com"],
+  "resolved_ips": [
+    {
+      "ip": "93.184.216.34",
+      "hostnames": ["www.example.com"]
+    }
+  ],
+  "cidrs": [],
+  "asns": [],
+  "relationships": [],
+  "validation": {
+    "total_assets": 1,
+    "resolved": 1,
+    "unresolved": 0,
+    "method": "dnspython"
+  },
+  "confidence": {
+    "overall": 0.9,
+    "reasoning": ["1 unique assets after deduplication", "1 DNS-validated"],
+    "discovery_count": 1,
+    "validated": 1
+  },
+  "pipeline_status": {
+    "stage": "asset_discovery",
+    "status": "completed",
+    "next_stage": "asset_intelligence",
+    "message": "Discovery complete — ready for Asset Intelligence"
+  },
+  "next_actions": [
+    "Run Asset Intelligence Pipeline",
+    "Run Port Scan",
+    "Run HTTP Fingerprinting"
+  ]
+}

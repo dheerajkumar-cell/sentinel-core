@@ -15,6 +15,7 @@ from sentinel_common.auth.jwt import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    verify_password,
 )
 from sentinel_common.auth.rbac import permissions_for_roles
 
@@ -39,6 +40,8 @@ from app.presentation.schemas.auth import (
     TokenResponse,
     UserListResponse,
     UserOut,
+    VerifyPasswordRequest,
+    VerifyPasswordResponse,
 )
 
 router = APIRouter(tags=["auth"])
@@ -158,6 +161,36 @@ async def me(
             detail="User not found",
         )
     return _user_out(user)
+
+
+@router.post("/verify-password", response_model=VerifyPasswordResponse)
+async def verify_current_password(
+    body: VerifyPasswordRequest,
+    current: Annotated[TokenPayload, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> VerifyPasswordResponse:
+    """Confirm the caller's account password (required for destructive actions)."""
+    repo = SqlAlchemyUserRepository(session)
+    try:
+        user_id = UUID(current.sub)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token subject",
+        ) from exc
+
+    user = await repo.get_by_id(user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found or inactive",
+        )
+    if not verify_password(body.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Incorrect password",
+        )
+    return VerifyPasswordResponse()
 
 
 @router.post(

@@ -27,7 +27,7 @@ SERVICE_NAME = "api-gateway"
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     init_redis(settings)
-    timeout = httpx.Timeout(30.0, connect=5.0)
+    timeout = httpx.Timeout(120.0, connect=5.0)
     app.state.http_client = httpx.AsyncClient(timeout=timeout, follow_redirects=False)
     app.state.route_table = build_route_table(settings)
     logger.info(

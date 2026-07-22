@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-from typing import Optional, Sequence
+from datetime import datetime, timezone
+from typing import Any, Optional, Sequence
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.schedule_timing import compute_next_run
 from app.domain.entities.schedule import Schedule
 from app.infrastructure.persistence.models import ScheduleModel
 
@@ -38,22 +39,40 @@ class ManageSchedules:
         self,
         *,
         name: str,
-        cron_expression: str,
         target: str,
+        schedule_type: str = "cron",
+        cron_expression: Optional[str] = None,
+        run_at: Optional[datetime] = None,
+        interval_value: Optional[int] = None,
+        interval_unit: Optional[str] = None,
         enabled: bool = True,
         created_by: Optional[str] = None,
-        metadata: Optional[dict] = None,
+        metadata: Optional[dict[str, Any]] = None,
     ) -> Schedule:
-        now = datetime.now(timezone.utc)
+        try:
+            expression, next_run_at, meta, computed_enabled = compute_next_run(
+                schedule_type=schedule_type,
+                run_at=run_at,
+                interval_value=interval_value,
+                interval_unit=interval_unit,  # type: ignore[arg-type]
+                cron_expression=cron_expression,
+                metadata=metadata,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
+
         row = ScheduleModel(
             id=uuid4(),
             name=name,
-            cron_expression=cron_expression,
+            cron_expression=expression,
             target=target,
-            enabled=enabled,
-            next_run_at=now + timedelta(hours=24),  # simple placeholder
+            enabled=enabled and computed_enabled,
+            next_run_at=next_run_at,
             created_by=created_by,
-            meta=metadata or {},
+            meta=meta,
         )
         self._session.add(row)
         await self._session.flush()
@@ -97,6 +116,8 @@ class ManageSchedules:
             row.target = target
         if enabled is not None:
             row.enabled = enabled
+            if enabled and row.next_run_at is None:
+                row.next_run_at = datetime.now(timezone.utc)
         if metadata is not None:
             row.meta = metadata
         await self._session.flush()
