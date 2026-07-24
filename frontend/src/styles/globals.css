@@ -1,22 +1,22 @@
 :root {
-  --bg-deep: #0a1214;
-  --bg: #0f1a1c;
-  --bg-elevated: #152226;
-  --bg-hover: #1a2c31;
-  --border: #24383e;
-  --border-strong: #2f4a52;
-  --text: #e6f0f2;
-  --text-muted: #8aa3aa;
-  --accent: #1fb8a0;
-  --accent-dim: #14907d;
-  --accent-glow: rgba(31, 184, 160, 0.18);
+  --bg-deep: #000000;
+  --bg: #050805;
+  --bg-elevated: #0a0f0a;
+  --bg-hover: #121a12;
+  --border: #1e2e1e;
+  --border-strong: #2a3f2a;
+  --text: #e8ffe8;
+  --text-muted: #8fbf8f;
+  --accent: #9aff9a;
+  --accent-dim: #6fd86f;
+  --accent-glow: rgba(154, 255, 154, 0.16);
   --danger: #e35d6a;
   --warning: #d4a017;
-  --success: #3dba7a;
+  --success: #9aff9a;
   --font-display: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --radius: 6px;
-  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
 }
 
 *,
@@ -36,8 +36,8 @@ body {
   font-family: var(--font-body);
   background:
     radial-gradient(ellipse 90% 60% at 10% -10%, var(--accent-glow), transparent 55%),
-    radial-gradient(ellipse 70% 50% at 100% 0%, rgba(20, 80, 90, 0.25), transparent 50%),
-    linear-gradient(165deg, var(--bg-deep) 0%, var(--bg) 45%, #0c1618 100%);
+    radial-gradient(ellipse 70% 50% at 100% 0%, rgba(40, 120, 40, 0.18), transparent 50%),
+    linear-gradient(165deg, #000000 0%, var(--bg) 45%, #030603 100%);
   color: var(--text);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -65,9 +65,10 @@ main {
 .brand {
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  font-size: 1.35rem;
-  color: var(--text);
+  letter-spacing: 0.08em;
+  font-size: 1.45rem;
+  color: var(--accent);
+  text-transform: uppercase;
 }
 
 .brand span {
@@ -139,7 +140,7 @@ button,
   border: none;
   border-radius: var(--radius);
   background: var(--accent);
-  color: #04110f;
+  color: #000000;
   font-weight: 600;
   font: inherit;
   cursor: pointer;
@@ -148,7 +149,7 @@ button,
 
 button:hover,
 .btn:hover {
-  background: #28c9af;
+  background: #b8ffb8;
 }
 
 button:disabled {

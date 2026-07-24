@@ -24,4 +24,6 @@ data:
   NOTIFICATION_SERVICE_URL: "http://notification-service:8005"
   INTELLIGENCE_SERVICE_URL: "http://target-intelligence:8006"
   DISCOVERY_SERVICE_URL: "http://asset-discovery:8007"
+  CLASSIFICATION_SERVICE_URL: "http://asset-classification:8008"
+  INFRASTRUCTURE_SERVICE_URL: "http://infrastructure-discovery:8009"
   NEXT_PUBLIC_API_URL: "https://sentinel.example.com"

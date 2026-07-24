@@ -402,4 +402,294 @@ export async function deleteDiscoveryJob(
   }
 }
 
+export type ClassifiedAsset = {
+  hostname: string;
+  fqdn: string;
+  ip?: string[];
+  asset_type?: string;
+  asset_state?: string;
+  exposure?: string;
+  internet_reachable?: boolean | null;
+  network_type?: string;
+  cloud_provider?: string | null;
+  cdn?: string | null;
+  load_balancer?: string | null;
+  reverse_proxy?: string | null;
+  dns_health?: string;
+  dangling_candidate?: string;
+  dnssec?: boolean | null;
+  email_configured?: boolean | null;
+  dns_stale?: boolean | null;
+  wildcard_dns?: boolean;
+  confidence?: number;
+  reasoning?: string[];
+  classification?: Record<string, unknown>;
+};
+
+export type ClassificationSummary = {
+  total_assets?: number;
+  external_assets?: number;
+  internal_assets?: number;
+  unknown_assets?: number;
+  live_assets?: number;
+  dead_assets?: number;
+  dangling_dns_candidates?: number;
+  broken_dns_records?: number;
+  wildcard_dns?: number;
+  cloud_hosted_assets?: number;
+  cdn_protected_assets?: number;
+};
+
+export type ClassificationResult = {
+  schema_version?: string;
+  object_type?: string;
+  target?: Record<string, unknown>;
+  summary?: ClassificationSummary;
+  assets?: ClassifiedAsset[];
+  pipeline_status?: Record<string, unknown>;
+  source_refs?: Record<string, unknown>;
+};
+
+export type ClassificationJob = {
+  id: string;
+  target_value: string;
+  target_kind: string;
+  status: string;
+  progress?: number;
+  result?: ClassificationResult | null;
+  error_message?: string | null;
+  created_at?: string | null;
+  completed_at?: string | null;
+};
+
+export async function startAssetClassification(
+  token: string,
+  input: {
+    value: string;
+    kind: TargetKind;
+    organization_name?: string;
+    discovery_result: Record<string, unknown>;
+    intelligence_profile?: Record<string, unknown> | null;
+    use_cache?: boolean;
+    sync?: boolean;
+  }
+): Promise<ClassificationJob> {
+  const res = await fetch(`${API_URL}/api/v1/classification/classify`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({
+      use_cache: false,
+      sync: false,
+      ...input,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to start classification"));
+  }
+  return res.json();
+}
+
+export async function getClassificationJob(
+  token: string,
+  jobId: string
+): Promise<ClassificationJob> {
+  const res = await fetch(`${API_URL}/api/v1/classification/jobs/${jobId}`, {
+    method: "GET",
+    headers: authHeaders(token),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load classification job"));
+  }
+  return res.json();
+}
+
+export async function pollClassificationJob(
+  token: string,
+  jobId: string,
+  onUpdate?: (job: ClassificationJob) => void,
+  maxAttempts = 60
+): Promise<ClassificationJob> {
+  let current = await getClassificationJob(token, jobId);
+  onUpdate?.(current);
+  for (let i = 0; i < maxAttempts && !TERMINAL.has(current.status); i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    current = await getClassificationJob(token, jobId);
+    onUpdate?.(current);
+  }
+  return current;
+}
+
+export type InfraPort = {
+  port: number;
+  protocol?: string;
+  state?: string;
+  service?: string | null;
+  version?: string | null;
+  banner?: string | null;
+  tls?: boolean | null;
+  host_script_output?: string[];
+  scanner_sources?: string[];
+  confidence?: number;
+};
+
+export type InfraService = {
+  port: number;
+  protocol?: string;
+  service?: string | null;
+  version?: string | null;
+  tls?: boolean | null;
+  confidence?: number;
+};
+
+export type InfraHttp = {
+  status?: number | null;
+  title?: string | null;
+  headers?: Record<string, string>;
+  cookies?: string[];
+  technologies?: string[];
+  redirects?: string[];
+  response_time_ms?: number | null;
+  http_version?: string | null;
+  https?: boolean | null;
+  content_length?: number | null;
+  content_type?: string | null;
+  server?: string | null;
+  favicon_hash?: string | null;
+  url?: string | null;
+};
+
+export type InfraTechnology = {
+  name: string;
+  version?: string | null;
+  confidence?: number;
+  categories?: string[];
+  source?: string | null;
+};
+
+export type InfraScreenshot = {
+  url?: string | null;
+  path?: string | null;
+  content_type?: string | null;
+  captured_at?: string | null;
+};
+
+export type InfraAsset = {
+  asset_id: string;
+  asset?: string | null;
+  hostname: string;
+  ip?: string[];
+  ports?: InfraPort[];
+  services?: InfraService[];
+  http?: InfraHttp | null;
+  operating_system?: string | null;
+  technologies?: InfraTechnology[];
+  screenshots?: InfraScreenshot[];
+  scan_metadata?: Record<string, unknown>;
+  skipped?: boolean;
+  skipped_reason?: string | null;
+};
+
+export type InfrastructureSummary = {
+  total_hosts?: number;
+  total_live_hosts?: number;
+  total_live_assets?: number;
+  assets_scanned?: number;
+  assets_skipped?: number;
+  total_open_ports?: number;
+  open_ports?: number;
+  services?: number;
+  http_services?: number;
+  https_services?: number;
+  screenshots?: number;
+  top_technologies?: Array<{ name: string; count: number }>;
+  operating_systems?: Array<{ name: string; count: number }>;
+  most_common_ports?: Array<{ port: number; count: number }>;
+  most_common_services?: Array<{ name: string; count: number }>;
+  most_common_technologies?: Array<{ name: string; count: number }>;
+  top_web_servers?: Array<{ name: string; count: number }>;
+  top_frameworks?: Array<{ name: string; count: number }>;
+};
+
+export type InfrastructureResult = {
+  schema_version?: string;
+  object_type?: string;
+  target?: Record<string, unknown>;
+  summary?: InfrastructureSummary;
+  assets?: InfraAsset[];
+  scan_metadata?: Record<string, unknown>;
+  pipeline_status?: Record<string, unknown>;
+};
+
+export type InfrastructureJob = {
+  id: string;
+  target_value: string;
+  target_kind: string;
+  status: string;
+  progress?: number;
+  result?: InfrastructureResult | null;
+  error_message?: string | null;
+  created_at?: string | null;
+  completed_at?: string | null;
+};
+
+export async function startInfrastructureScan(
+  token: string,
+  input: {
+    value: string;
+    kind: TargetKind;
+    organization_name?: string;
+    classification_result: Record<string, unknown>;
+    discovery_result?: Record<string, unknown> | null;
+    intelligence_profile?: Record<string, unknown> | null;
+    use_cache?: boolean;
+    sync?: boolean;
+  }
+): Promise<InfrastructureJob> {
+  const res = await fetch(`${API_URL}/api/v1/infrastructure/scan`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({
+      use_cache: false,
+      sync: false,
+      ...input,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to start infrastructure scan"));
+  }
+  return res.json();
+}
+
+export async function getInfrastructureJob(
+  token: string,
+  jobId: string
+): Promise<InfrastructureJob> {
+  const res = await fetch(`${API_URL}/api/v1/infrastructure/jobs/${jobId}`, {
+    method: "GET",
+    headers: authHeaders(token),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load infrastructure job"));
+  }
+  return res.json();
+}
+
+export async function pollInfrastructureJob(
+  token: string,
+  jobId: string,
+  onUpdate?: (job: InfrastructureJob) => void,
+  maxAttempts = 120
+): Promise<InfrastructureJob> {
+  let current = await getInfrastructureJob(token, jobId);
+  onUpdate?.(current);
+  for (let i = 0; i < maxAttempts && !TERMINAL.has(current.status); i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    current = await getInfrastructureJob(token, jobId);
+    onUpdate?.(current);
+  }
+  return current;
+}
+
 export { API_URL };

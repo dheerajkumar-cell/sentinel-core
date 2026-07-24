@@ -8,10 +8,18 @@ import {
   getStoredToken,
   listDiscoveryJobs,
   listIntelligenceJobs,
+  pollClassificationJob,
   pollDiscoveryJob,
+  pollInfrastructureJob,
   pollIntelligenceJob,
+  startAssetClassification,
   startAssetDiscovery,
+  startInfrastructureScan,
+  type ClassificationJob,
+  type ClassifiedAsset,
   type DiscoveryJob,
+  type InfraAsset,
+  type InfrastructureJob,
   type IntelligenceJob,
   type TargetKind,
 } from "@/lib/api";
@@ -26,8 +34,32 @@ type PipelineStage =
   | "idle"
   | "discovery"
   | "intelligence"
+  | "classification"
+  | "infrastructure"
   | "done"
   | "failed";
+
+type AssetFilter =
+  | "all"
+  | "external"
+  | "internal"
+  | "live"
+  | "dead"
+  | "dangling"
+  | "cloud"
+  | "cdn";
+
+type InfraFilter =
+  | "all"
+  | "port"
+  | "http"
+  | "https"
+  | "tech"
+  | "os"
+  | "webserver"
+  | "framework"
+  | "service"
+  | "status";
 
 function looksLikeDomain(value: string): boolean {
   const v = value.trim().replace(/\.$/, "").toLowerCase();
@@ -36,6 +68,119 @@ function looksLikeDomain(value: string): boolean {
   return /^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/i.test(
     v
   );
+}
+
+function filterAssets(
+  assets: ClassifiedAsset[],
+  filter: AssetFilter
+): ClassifiedAsset[] {
+  switch (filter) {
+    case "external":
+      return assets.filter((a) => a.exposure === "External");
+    case "internal":
+      return assets.filter((a) => a.exposure === "Internal");
+    case "live":
+      return assets.filter((a) => a.asset_state === "Live");
+    case "dead":
+      return assets.filter((a) => a.asset_state === "Dead");
+    case "dangling":
+      return assets.filter((a) => a.dangling_candidate === "Potential Dangling");
+    case "cloud":
+      return assets.filter((a) => Boolean(a.cloud_provider));
+    case "cdn":
+      return assets.filter((a) => Boolean(a.cdn));
+    default:
+      return assets;
+  }
+}
+
+function filterInfraAssets(
+  assets: InfraAsset[],
+  filter: InfraFilter,
+  query: string
+): InfraAsset[] {
+  const q = query.trim().toLowerCase();
+  let list = assets.filter((a) => !a.skipped);
+  switch (filter) {
+    case "http":
+      list = list.filter((a) => a.http && a.http.https !== true);
+      break;
+    case "https":
+      list = list.filter((a) => a.http?.https);
+      break;
+    case "port":
+      if (q) {
+        list = list.filter((a) =>
+          (a.ports || []).some((p) => String(p.port) === q || String(p.port).includes(q))
+        );
+      } else {
+        list = list.filter((a) => (a.ports || []).some((p) => p.state === "open"));
+      }
+      break;
+    case "tech":
+      list = list.filter((a) =>
+        (a.technologies || []).some((t) =>
+          !q ? true : t.name.toLowerCase().includes(q)
+        )
+      );
+      break;
+    case "os":
+      list = list.filter((a) =>
+        a.operating_system
+          ? !q || a.operating_system.toLowerCase().includes(q)
+          : false
+      );
+      break;
+    case "webserver":
+      list = list.filter((a) => {
+        const server = a.http?.server || "";
+        const techHit = (a.technologies || []).some((t) =>
+          (t.categories || []).includes("Web Server")
+        );
+        return Boolean(server || techHit);
+      });
+      break;
+    case "framework":
+      list = list.filter((a) =>
+        (a.technologies || []).some((t) => {
+          const cats = (t.categories || []).map((c) => c.toLowerCase());
+          const isFramework = cats.includes("framework") || cats.includes("frameworks");
+          return isFramework && (!q || t.name.toLowerCase().includes(q));
+        })
+      );
+      break;
+    case "service":
+      list = list.filter((a) =>
+        (a.ports || []).some(
+          (p) => p.service && (!q || p.service.toLowerCase().includes(q))
+        )
+      );
+      break;
+    case "status":
+      list = list.filter((a) =>
+        a.http?.status != null
+          ? !q || String(a.http.status).includes(q)
+          : false
+      );
+      break;
+    default:
+      break;
+  }
+  if (q && filter === "all") {
+    list = list.filter(
+      (a) =>
+        a.hostname.toLowerCase().includes(q) ||
+        (a.operating_system || "").toLowerCase().includes(q) ||
+        (a.http?.title || "").toLowerCase().includes(q) ||
+        (a.technologies || []).some((t) => t.name.toLowerCase().includes(q)) ||
+        (a.ports || []).some(
+          (p) =>
+            String(p.port).includes(q) ||
+            (p.service || "").toLowerCase().includes(q)
+        )
+    );
+  }
+  return list;
 }
 
 export default function DiscoveryPage() {
@@ -50,7 +195,15 @@ export default function DiscoveryPage() {
   const [discoveryJob, setDiscoveryJob] = useState<DiscoveryJob | null>(null);
   const [intelligenceJob, setIntelligenceJob] =
     useState<IntelligenceJob | null>(null);
+  const [classificationJob, setClassificationJob] =
+    useState<ClassificationJob | null>(null);
+  const [infrastructureJob, setInfrastructureJob] =
+    useState<InfrastructureJob | null>(null);
   const [stage, setStage] = useState<PipelineStage>("idle");
+  const [filter, setFilter] = useState<AssetFilter>("all");
+  const [infraFilter, setInfraFilter] = useState<InfraFilter>("all");
+  const [infraQuery, setInfraQuery] = useState("");
+  const [selectedInfra, setSelectedInfra] = useState<InfraAsset | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -88,8 +241,14 @@ export default function DiscoveryPage() {
   }, [refresh]);
 
   const report = useMemo(
-    () => buildCombinedReport(discoveryJob, intelligenceJob),
-    [discoveryJob, intelligenceJob]
+    () =>
+      buildCombinedReport(
+        discoveryJob,
+        intelligenceJob,
+        classificationJob,
+        infrastructureJob
+      ),
+    [discoveryJob, intelligenceJob, classificationJob, infrastructureJob]
   );
 
   const discoveryResult = discoveryJob?.result as
@@ -97,8 +256,22 @@ export default function DiscoveryPage() {
     | null
     | undefined;
   const profile = intelligenceJob?.profile;
+  const classification = classificationJob?.result;
+  const summary = classification?.summary;
+  const classifiedAssets = classification?.assets || [];
+  const filteredAssets = useMemo(
+    () => filterAssets(classifiedAssets, filter),
+    [classifiedAssets, filter]
+  );
+  const infrastructure = infrastructureJob?.result;
+  const infraSummary = infrastructure?.summary;
+  const infraAssets = infrastructure?.assets || [];
+  const filteredInfra = useMemo(
+    () => filterInfraAssets(infraAssets, infraFilter, infraQuery),
+    [infraAssets, infraFilter, infraQuery]
+  );
   const reportReady = Boolean(
-    discoveryResult || profile
+    discoveryResult || profile || classification || infrastructure
   );
 
   async function onSubmit(e: FormEvent) {
@@ -112,13 +285,19 @@ export default function DiscoveryPage() {
     setSubmitting(true);
     setDiscoveryJob(null);
     setIntelligenceJob(null);
+    setClassificationJob(null);
+    setInfrastructureJob(null);
+    setSelectedInfra(null);
+    setFilter("all");
+    setInfraFilter("all");
+    setInfraQuery("");
     setStage("discovery");
 
     const targetValue = value.trim();
     const org = orgName.trim() || undefined;
 
     try {
-      // Stage 1 — Asset Discovery
+      // Stage 1 — Discovery
       const dJob = await startAssetDiscovery(token, {
         value: targetValue,
         kind,
@@ -127,18 +306,17 @@ export default function DiscoveryPage() {
         use_cache: false,
       });
       setDiscoveryJob(dJob);
-
       const dDone = await pollDiscoveryJob(token, dJob.id, setDiscoveryJob);
       setDiscoveryJob(dDone);
 
-      if (dDone.status === "failed") {
+      if (dDone.status === "failed" || !dDone.result) {
         setStage("failed");
         setError(dDone.error_message || "Discovery failed");
         await refresh();
         return;
       }
 
-      // Stage 2 — Target Intelligence
+      // Stage 2 — Intelligence
       setStage("intelligence");
       const iJob = await gatherIntelligence(token, {
         value: targetValue,
@@ -148,7 +326,6 @@ export default function DiscoveryPage() {
         use_cache: false,
       });
       setIntelligenceJob(iJob);
-
       const iDone = await pollIntelligenceJob(
         token,
         iJob.id,
@@ -156,17 +333,64 @@ export default function DiscoveryPage() {
       );
       setIntelligenceJob(iDone);
 
-      if (iDone.status === "failed" && !dDone.result) {
-        setStage("failed");
-        setError(iDone.error_message || "Intelligence failed");
+      // Stage 3 — Classification (uses discovery result + optional intel)
+      setStage("classification");
+      const cJob = await startAssetClassification(token, {
+        value: targetValue,
+        kind,
+        organization_name: org,
+        discovery_result: dDone.result as Record<string, unknown>,
+        intelligence_profile: (iDone.profile as Record<string, unknown>) || null,
+        sync: false,
+        use_cache: false,
+      });
+      setClassificationJob(cJob);
+      const cDone = await pollClassificationJob(
+        token,
+        cJob.id,
+        setClassificationJob
+      );
+      setClassificationJob(cDone);
+
+      if (cDone.status === "failed" || !cDone.result) {
+        setStage("done");
+        setError(
+          cDone.error_message ||
+            "Classification failed; discovery/intelligence results are still available."
+        );
+        setValue("");
+        await refresh();
+        return;
+      }
+
+      // Stage 4 — Infrastructure Discovery (Live + External only)
+      setStage("infrastructure");
+      const infraJob = await startInfrastructureScan(token, {
+        value: targetValue,
+        kind,
+        organization_name: org,
+        classification_result: cDone.result as Record<string, unknown>,
+        discovery_result: dDone.result as Record<string, unknown>,
+        intelligence_profile: (iDone.profile as Record<string, unknown>) || null,
+        sync: false,
+        use_cache: false,
+      });
+      setInfrastructureJob(infraJob);
+      const infraDone = await pollInfrastructureJob(
+        token,
+        infraJob.id,
+        setInfrastructureJob
+      );
+      setInfrastructureJob(infraDone);
+
+      if (infraDone.status === "failed") {
+        setStage("done");
+        setError(
+          infraDone.error_message ||
+            "Infrastructure scan failed; prior stages are still available for export."
+        );
       } else {
         setStage("done");
-        if (iDone.status === "failed") {
-          setError(
-            iDone.error_message ||
-              "Intelligence failed; discovery results are still available for export."
-          );
-        }
       }
 
       setValue("");
@@ -185,6 +409,10 @@ export default function DiscoveryPage() {
         return "Running discovery…";
       case "intelligence":
         return "Gathering intelligence…";
+      case "classification":
+        return "Classifying assets…";
+      case "infrastructure":
+        return "Discovering infrastructure…";
       case "done":
         return "Scan complete — report ready";
       case "failed":
@@ -201,8 +429,7 @@ export default function DiscoveryPage() {
         Asset Scan
       </h1>
       <p className="muted" style={{ marginTop: "-0.5rem", marginBottom: "1.5rem" }}>
-        One scan runs <strong>discovery</strong> then <strong>intelligence</strong>,
-        then builds a CSV / PDF report.
+        Pipeline: Discovery → Intelligence → Classification → Infrastructure → Report.
       </p>
 
       <div className="card" style={{ marginBottom: "1.5rem", maxWidth: 640 }}>
@@ -254,16 +481,14 @@ export default function DiscoveryPage() {
         <div className="card" style={{ marginBottom: "1.5rem" }}>
           <h2 className="section-title">Pipeline</h2>
           <ol className="pipeline-steps">
-            <li className={stage === "discovery" ? "active" : discoveryJob ? "done" : ""}>
+            <li
+              className={
+                stage === "discovery" ? "active" : discoveryJob ? "done" : ""
+              }
+            >
               1. Discovery
               {discoveryJob ? (
-                <span className="muted">
-                  {" "}
-                  · {discoveryJob.status}
-                  {typeof discoveryJob.progress === "number"
-                    ? ` (${Math.round(discoveryJob.progress * 100)}%)`
-                    : ""}
-                </span>
+                <span className="muted"> · {discoveryJob.status}</span>
               ) : null}
             </li>
             <li
@@ -280,8 +505,36 @@ export default function DiscoveryPage() {
                 <span className="muted"> · {intelligenceJob.status}</span>
               ) : null}
             </li>
+            <li
+              className={
+                stage === "classification"
+                  ? "active"
+                  : classificationJob
+                    ? "done"
+                    : ""
+              }
+            >
+              3. Classification
+              {classificationJob ? (
+                <span className="muted"> · {classificationJob.status}</span>
+              ) : null}
+            </li>
+            <li
+              className={
+                stage === "infrastructure"
+                  ? "active"
+                  : infrastructureJob
+                    ? "done"
+                    : ""
+              }
+            >
+              4. Infrastructure
+              {infrastructureJob ? (
+                <span className="muted"> · {infrastructureJob.status}</span>
+              ) : null}
+            </li>
             <li className={stage === "done" && reportReady ? "done" : ""}>
-              3. Report
+              5. Report
               {stage === "done" && reportReady ? (
                 <span className="muted"> · ready</span>
               ) : null}
@@ -294,14 +547,11 @@ export default function DiscoveryPage() {
         <div className="card" style={{ marginBottom: "1.5rem" }}>
           <h2 className="section-title">Report</h2>
           <p className="muted" style={{ marginTop: 0 }}>
-            Combined discovery + intelligence for{" "}
+            Combined discovery + intelligence + classification + infrastructure for{" "}
             <span className="mono">{report.target}</span>
           </p>
           <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={() => downloadCsvReport(report)}
-            >
+            <button type="button" onClick={() => downloadCsvReport(report)}>
               Download CSV
             </button>
             <button
@@ -313,6 +563,317 @@ export default function DiscoveryPage() {
             </button>
           </div>
         </div>
+      ) : null}
+
+      {infraSummary ? (
+        <>
+          <h2 className="section-title">Infrastructure Summary</h2>
+          <div className="grid" style={{ marginBottom: "1.5rem" }}>
+            {[
+              ["Total Hosts", infraSummary.total_hosts ?? 0],
+              ["Total Live Hosts", infraSummary.total_live_hosts ?? infraSummary.total_live_assets ?? 0],
+              ["Scanned", infraSummary.assets_scanned ?? 0],
+              ["Total Open Ports", infraSummary.total_open_ports ?? infraSummary.open_ports ?? 0],
+              ["Services", infraSummary.services ?? 0],
+              ["HTTP Services", infraSummary.http_services ?? 0],
+              ["HTTPS Services", infraSummary.https_services ?? 0],
+              ["Screenshots", infraSummary.screenshots ?? 0],
+            ].map(([label, val]) => (
+              <div key={String(label)} className="stat-card">
+                <div className="label">{label}</div>
+                <div className="value">{val}</div>
+              </div>
+            ))}
+          </div>
+          <p className="muted" style={{ marginTop: "-0.5rem" }}>
+            {(infraSummary.most_common_ports || []).length
+              ? `Top ports: ${(infraSummary.most_common_ports || [])
+                  .slice(0, 5)
+                  .map((p) => `${p.port}×${p.count}`)
+                  .join(", ")}`
+              : ""}
+            {(infraSummary.most_common_services || []).length
+              ? ` · Top services: ${(infraSummary.most_common_services || [])
+                  .slice(0, 5)
+                  .map((s) => s.name)
+                  .join(", ")}`
+              : ""}
+            {(infraSummary.operating_systems || []).length
+              ? ` · OS: ${(infraSummary.operating_systems || [])
+                  .slice(0, 5)
+                  .map((o) => o.name)
+                  .join(", ")}`
+              : ""}
+            {(infraSummary.top_web_servers || []).length
+              ? ` · Top web servers: ${(infraSummary.top_web_servers || [])
+                  .slice(0, 5)
+                  .map((w) => w.name)
+                  .join(", ")}`
+              : ""}
+            {(infraSummary.top_frameworks || []).length
+              ? ` · Top frameworks: ${(infraSummary.top_frameworks || [])
+                  .slice(0, 5)
+                  .map((f) => f.name)
+                  .join(", ")}`
+              : ""}
+            {(infraSummary.most_common_technologies || []).length
+              ? ` · Top tech: ${(infraSummary.most_common_technologies || [])
+                  .slice(0, 5)
+                  .map((t) => t.name)
+                  .join(", ")}`
+              : ""}
+          </p>
+        </>
+      ) : null}
+
+      {infraAssets.length ? (
+        <section style={{ marginBottom: "1.5rem" }}>
+          <h2 className="section-title">Infrastructure assets</h2>
+          <div className="tabs" role="tablist" aria-label="Infrastructure filters">
+            {(
+              [
+                ["all", "All"],
+                ["port", "Port"],
+                ["tech", "Technology"],
+                ["framework", "Framework"],
+                ["os", "Operating System"],
+                ["http", "HTTP"],
+                ["https", "HTTPS"],
+                ["status", "HTTP Status"],
+                ["service", "Service"],
+                ["webserver", "Web Server"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={infraFilter === id ? "tab active" : "tab"}
+                onClick={() => setInfraFilter(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <label htmlFor="infra-query">
+            Filter query (port / tech / framework / OS / service / status)
+          </label>
+          <input
+            id="infra-query"
+            value={infraQuery}
+            onChange={(e) => setInfraQuery(e.target.value)}
+            placeholder="443 / nginx / Ubuntu"
+            style={{ maxWidth: 360, marginBottom: "1rem" }}
+          />
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Hostname</th>
+                  <th>IP</th>
+                  <th>Open Ports</th>
+                  <th>Services</th>
+                  <th>HTTP</th>
+                  <th>OS</th>
+                  <th>Technologies</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredInfra.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="muted">
+                      No infrastructure assets match this filter.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredInfra.map((a) => (
+                    <tr key={a.asset_id || a.hostname}>
+                      <td className="mono">{a.hostname}</td>
+                      <td className="mono">{(a.ip || []).join(", ") || "—"}</td>
+                      <td>
+                        {(a.ports || [])
+                          .filter((p) => p.state === "open")
+                          .map((p) => p.port)
+                          .join(", ") || "—"}
+                      </td>
+                      <td>
+                        {(a.ports || [])
+                          .filter((p) => p.service)
+                          .map((p) => `${p.service}${p.version ? ` ${p.version}` : ""}`)
+                          .slice(0, 3)
+                          .join(", ") || "—"}
+                      </td>
+                      <td>
+                        {a.http?.status != null
+                          ? `${a.http.status}${a.http.https ? " HTTPS" : ""}`
+                          : "—"}
+                      </td>
+                      <td>{a.operating_system || "—"}</td>
+                      <td>
+                        {(a.technologies || [])
+                          .slice(0, 3)
+                          .map((t) => t.name)
+                          .join(", ") || "—"}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn-ghost btn-small"
+                          onClick={() => setSelectedInfra(a)}
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      {selectedInfra ? (
+        <div className="card" style={{ marginBottom: "1.5rem" }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              gap: "1rem",
+              alignItems: "center",
+            }}
+          >
+            <h2 className="section-title" style={{ margin: 0 }}>
+              Asset · {selectedInfra.hostname}
+            </h2>
+            <button
+              type="button"
+              className="btn-ghost btn-small"
+              onClick={() => setSelectedInfra(null)}
+            >
+              Close
+            </button>
+          </div>
+          <p className="muted">
+            IP: <span className="mono">{(selectedInfra.ip || []).join(", ") || "—"}</span>
+            {selectedInfra.operating_system
+              ? ` · OS: ${selectedInfra.operating_system}`
+              : ""}
+          </p>
+          <h3 className="section-title">Open ports / services</h3>
+          <pre className="json-block">
+            {JSON.stringify(selectedInfra.ports || [], null, 2)}
+          </pre>
+          <h3 className="section-title">HTTP metadata</h3>
+          <pre className="json-block">
+            {JSON.stringify(selectedInfra.http || {}, null, 2)}
+          </pre>
+          <h3 className="section-title">Technologies</h3>
+          <pre className="json-block">
+            {JSON.stringify(selectedInfra.technologies || [], null, 2)}
+          </pre>
+          <h3 className="section-title">Screenshots</h3>
+          <pre className="json-block">
+            {JSON.stringify(selectedInfra.screenshots || [], null, 2)}
+          </pre>
+        </div>
+      ) : null}
+
+      {summary ? (
+        <>
+          <h2 className="section-title">Asset Classification Summary</h2>
+          <div className="grid" style={{ marginBottom: "1.5rem" }}>
+            {[
+              ["Total Assets", summary.total_assets ?? 0],
+              ["External", summary.external_assets ?? 0],
+              ["Internal", summary.internal_assets ?? 0],
+              ["Unknown", summary.unknown_assets ?? 0],
+              ["Live", summary.live_assets ?? 0],
+              ["Dead", summary.dead_assets ?? 0],
+              ["Dangling DNS", summary.dangling_dns_candidates ?? 0],
+              ["Broken DNS", summary.broken_dns_records ?? 0],
+              ["Wildcard DNS", summary.wildcard_dns ?? 0],
+              ["Cloud Hosted", summary.cloud_hosted_assets ?? 0],
+              ["CDN Protected", summary.cdn_protected_assets ?? 0],
+            ].map(([label, val]) => (
+              <div key={String(label)} className="stat-card">
+                <div className="label">{label}</div>
+                <div className="value">{val}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : null}
+
+      {classifiedAssets.length ? (
+        <section style={{ marginBottom: "1.5rem" }}>
+          <h2 className="section-title">Classified assets</h2>
+          <div className="tabs" role="tablist" aria-label="Asset filters">
+            {(
+              [
+                ["all", "All"],
+                ["external", "Only External"],
+                ["internal", "Only Internal"],
+                ["live", "Only Live"],
+                ["dead", "Only Dead"],
+                ["dangling", "Only Dangling"],
+                ["cloud", "Only Cloud"],
+                ["cdn", "Only CDN"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={filter === id ? "tab active" : "tab"}
+                onClick={() => setFilter(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Asset</th>
+                  <th>Type</th>
+                  <th>IP Address</th>
+                  <th>Status</th>
+                  <th>Exposure</th>
+                  <th>DNS Health</th>
+                  <th>Cloud</th>
+                  <th>CDN</th>
+                  <th>Dangling</th>
+                  <th>Confidence</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredAssets.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="muted">
+                      No assets match this filter.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredAssets.map((a) => (
+                    <tr key={a.fqdn || a.hostname}>
+                      <td className="mono">{a.fqdn || a.hostname}</td>
+                      <td>{a.asset_type || "hostname"}</td>
+                      <td className="mono">{(a.ip || []).join(", ") || "—"}</td>
+                      <td>{a.asset_state || "—"}</td>
+                      <td>{a.exposure || "—"}</td>
+                      <td>{a.dns_health || "—"}</td>
+                      <td>{a.cloud_provider || "—"}</td>
+                      <td>{a.cdn || "—"}</td>
+                      <td>{a.dangling_candidate || "—"}</td>
+                      <td>{a.confidence ?? "—"}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       ) : null}
 
       {discoveryResult || profile ? (
@@ -335,6 +896,15 @@ export default function DiscoveryPage() {
               <div className="value">{val}</div>
             </div>
           ))}
+        </div>
+      ) : null}
+
+      {classification ? (
+        <div className="card" style={{ marginBottom: "1.5rem" }}>
+          <h2 className="section-title">Classification JSON</h2>
+          <pre className="json-block">
+            {JSON.stringify(classification, null, 2)}
+          </pre>
         </div>
       ) : null}
 
@@ -400,6 +970,7 @@ export default function DiscoveryPage() {
                                   ij.profile
                               );
                               setIntelligenceJob(match || null);
+                              setClassificationJob(null);
                               setStage("done");
                             }}
                             disabled={!j.result}
@@ -410,57 +981,6 @@ export default function DiscoveryPage() {
                       </tr>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          <h2 className="section-title">Recent intelligence jobs</h2>
-          {intelligenceJobs.length === 0 ? (
-            <p className="muted">No intelligence jobs yet.</p>
-          ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Target</th>
-                    <th>Kind</th>
-                    <th>Status</th>
-                    <th>Confidence</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {intelligenceJobs.map((j) => (
-                    <tr key={j.id}>
-                      <td className="mono">{j.target_value}</td>
-                      <td>{j.target_kind}</td>
-                      <td>
-                        <span className={`badge status-${j.status}`}>
-                          {j.status}
-                        </span>
-                      </td>
-                      <td>{j.profile?.confidence_score ?? "—"}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn-ghost btn-small"
-                          onClick={() => {
-                            setIntelligenceJob(j);
-                            const match = discoveryJobs.find(
-                              (dj) =>
-                                dj.target_value === j.target_value && dj.result
-                            );
-                            setDiscoveryJob(match || null);
-                            setStage("done");
-                          }}
-                          disabled={!j.profile}
-                        >
-                          View
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
                 </tbody>
               </table>
             </div>

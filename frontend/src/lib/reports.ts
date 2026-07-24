@@ -1,4 +1,14 @@
-import type { DiscoveryJob, IntelligenceJob, IntelligenceProfile } from "@/lib/api";
+import type {
+  ClassificationJob,
+  ClassificationResult,
+  ClassifiedAsset,
+  DiscoveryJob,
+  InfrastructureJob,
+  InfrastructureResult,
+  InfraAsset,
+  IntelligenceJob,
+  IntelligenceProfile,
+} from "@/lib/api";
 
 export type DiscoveryResult = {
   subdomains?: Array<{
@@ -34,10 +44,16 @@ export type CombinedScanReport = {
   generatedAt: string;
   discoveryJobId?: string;
   intelligenceJobId?: string;
+  classificationJobId?: string;
+  infrastructureJobId?: string;
   discoveryStatus?: string;
   intelligenceStatus?: string;
+  classificationStatus?: string;
+  infrastructureStatus?: string;
   discovery?: DiscoveryResult | null;
   intelligence?: IntelligenceProfile | null;
+  classification?: ClassificationResult | null;
+  infrastructure?: InfrastructureResult | null;
 };
 
 function csvEscape(value: unknown): string {
@@ -52,29 +68,48 @@ function row(cells: unknown[]): string {
 
 export function buildCombinedReport(
   discovery: DiscoveryJob | null,
-  intelligence: IntelligenceJob | null
+  intelligence: IntelligenceJob | null,
+  classification: ClassificationJob | null = null,
+  infrastructure: InfrastructureJob | null = null
 ): CombinedScanReport {
   const target =
-    discovery?.target_value || intelligence?.target_value || "unknown";
-  const kind = discovery?.target_kind || intelligence?.target_kind || "domain";
+    discovery?.target_value ||
+    intelligence?.target_value ||
+    classification?.target_value ||
+    infrastructure?.target_value ||
+    "unknown";
+  const kind =
+    discovery?.target_kind ||
+    intelligence?.target_kind ||
+    classification?.target_kind ||
+    infrastructure?.target_kind ||
+    "domain";
   return {
     target,
     kind,
     generatedAt: new Date().toISOString(),
     discoveryJobId: discovery?.id,
     intelligenceJobId: intelligence?.id,
+    classificationJobId: classification?.id,
+    infrastructureJobId: infrastructure?.id,
     discoveryStatus: discovery?.status,
     intelligenceStatus: intelligence?.status,
+    classificationStatus: classification?.status,
+    infrastructureStatus: infrastructure?.status,
     discovery: (discovery?.result as DiscoveryResult | null | undefined) ?? null,
     intelligence: intelligence?.profile ?? null,
+    classification: classification?.result ?? null,
+    infrastructure: infrastructure?.result ?? null,
   };
 }
 
-/** Flatten discovery + intelligence into a multi-section CSV report. */
+/** Flatten discovery + intelligence + classification into a multi-section CSV report. */
 export function reportToCsv(report: CombinedScanReport): string {
   const lines: string[] = [];
   const d = report.discovery;
   const p = report.intelligence;
+  const c = report.classification;
+  const summary = c?.summary;
 
   lines.push("Section,Field,Value");
   lines.push(row(["Summary", "Target", report.target]));
@@ -87,6 +122,26 @@ export function reportToCsv(report: CombinedScanReport): string {
   );
   lines.push(
     row(["Summary", "Intelligence status", report.intelligenceStatus || ""])
+  );
+  lines.push(
+    row(["Summary", "Classification job", report.classificationJobId || ""])
+  );
+  lines.push(
+    row([
+      "Summary",
+      "Classification status",
+      report.classificationStatus || "",
+    ])
+  );
+  lines.push(
+    row(["Summary", "Infrastructure job", report.infrastructureJobId || ""])
+  );
+  lines.push(
+    row([
+      "Summary",
+      "Infrastructure status",
+      report.infrastructureStatus || "",
+    ])
   );
   lines.push(
     row([
@@ -102,20 +157,151 @@ export function reportToCsv(report: CombinedScanReport): string {
       p?.confidence_score ?? "",
     ])
   );
+
+  if (summary) {
+    lines.push("");
+    lines.push("Section,Field,Value");
+    lines.push(row(["Asset Classification Summary", "Total Assets", summary.total_assets ?? 0]));
+    lines.push(row(["Asset Classification Summary", "External Assets", summary.external_assets ?? 0]));
+    lines.push(row(["Asset Classification Summary", "Internal Assets", summary.internal_assets ?? 0]));
+    lines.push(row(["Asset Classification Summary", "Unknown Assets", summary.unknown_assets ?? 0]));
+    lines.push(row(["Asset Classification Summary", "Live Assets", summary.live_assets ?? 0]));
+    lines.push(row(["Asset Classification Summary", "Dead Assets", summary.dead_assets ?? 0]));
+    lines.push(row(["Asset Classification Summary", "Dangling DNS Candidates", summary.dangling_dns_candidates ?? 0]));
+    lines.push(row(["Asset Classification Summary", "Broken DNS Records", summary.broken_dns_records ?? 0]));
+    lines.push(row(["Asset Classification Summary", "Wildcard DNS", summary.wildcard_dns ?? 0]));
+    lines.push(row(["Asset Classification Summary", "Cloud Hosted Assets", summary.cloud_hosted_assets ?? 0]));
+    lines.push(row(["Asset Classification Summary", "CDN Protected Assets", summary.cdn_protected_assets ?? 0]));
+  }
+
+  const infraSummary = report.infrastructure?.summary;
+  if (infraSummary) {
+    lines.push("");
+    lines.push("Section,Field,Value");
+    lines.push(row(["Infrastructure Summary", "Total Hosts", infraSummary.total_hosts ?? 0]));
+    lines.push(row(["Infrastructure Summary", "Total Live Hosts", infraSummary.total_live_hosts ?? infraSummary.total_live_assets ?? 0]));
+    lines.push(row(["Infrastructure Summary", "Assets Scanned", infraSummary.assets_scanned ?? 0]));
+    lines.push(row(["Infrastructure Summary", "Total Open Ports", infraSummary.total_open_ports ?? infraSummary.open_ports ?? 0]));
+    lines.push(row(["Infrastructure Summary", "Services", infraSummary.services ?? 0]));
+    lines.push(row(["Infrastructure Summary", "HTTP Services", infraSummary.http_services ?? 0]));
+    lines.push(row(["Infrastructure Summary", "HTTPS Services", infraSummary.https_services ?? 0]));
+    lines.push(row(["Infrastructure Summary", "Screenshots", infraSummary.screenshots ?? 0]));
+    lines.push(
+      row([
+        "Infrastructure Summary",
+        "Most Common Ports",
+        (infraSummary.most_common_ports || []).map((p) => `${p.port}×${p.count}`).join("; "),
+      ])
+    );
+    lines.push(
+      row([
+        "Infrastructure Summary",
+        "Most Common Services",
+        (infraSummary.most_common_services || []).map((s) => `${s.name}×${s.count}`).join("; "),
+      ])
+    );
+    lines.push(
+      row([
+        "Infrastructure Summary",
+        "Most Common Technologies",
+        (infraSummary.most_common_technologies || []).map((t) => `${t.name}×${t.count}`).join("; "),
+      ])
+    );
+    lines.push(
+      row([
+        "Infrastructure Summary",
+        "Operating Systems",
+        (infraSummary.operating_systems || []).map((o) => `${o.name}×${o.count}`).join("; "),
+      ])
+    );
+    lines.push(
+      row([
+        "Infrastructure Summary",
+        "Top Web Servers",
+        (infraSummary.top_web_servers || []).map((w) => `${w.name}×${w.count}`).join("; "),
+      ])
+    );
+    lines.push(
+      row([
+        "Infrastructure Summary",
+        "Top Frameworks",
+        (infraSummary.top_frameworks || []).map((f) => `${f.name}×${f.count}`).join("; "),
+      ])
+    );
+  }
+
+  lines.push("");
   lines.push(
-    row([
-      "Summary",
-      "Plugins run",
-      (d?.scan_metadata?.plugins_run || []).join("; "),
-    ])
+    "Section,Hostname,IP,Port,Protocol,State,Service,Version,Scanner Sources,Confidence,OS,HTTP Status,Title,Technologies"
   );
+  for (const asset of report.infrastructure?.assets || []) {
+    const techs = (asset.technologies || []).map((t) => t.name).join("; ");
+    const ips = (asset.ip || []).join("; ");
+    const ports = asset.ports || [];
+    if (!ports.length) {
+      lines.push(
+        row([
+          "Infrastructure Asset",
+          asset.hostname,
+          ips,
+          "",
+          "",
+          asset.skipped ? "skipped" : "",
+          "",
+          "",
+          "",
+          "",
+          asset.operating_system || "",
+          asset.http?.status ?? "",
+          asset.http?.title || "",
+          techs,
+        ])
+      );
+    } else {
+      for (const p of ports) {
+        lines.push(
+          row([
+            "Infrastructure Asset",
+            asset.hostname,
+            ips,
+            p.port,
+            p.protocol || "tcp",
+            p.state || "",
+            p.service || "",
+            p.version || "",
+            (p.scanner_sources || []).join("; "),
+            p.confidence ?? "",
+            asset.operating_system || "",
+            asset.http?.status ?? "",
+            asset.http?.title || "",
+            techs,
+          ])
+        );
+      }
+    }
+  }
+
+  lines.push("");
   lines.push(
-    row([
-      "Summary",
-      "Plugins skipped",
-      (d?.scan_metadata?.plugins_skipped || []).join("; "),
-    ])
+    "Section,Asset,Type,IP Address,Status,Exposure,DNS Health,Cloud,CDN,Dangling,Confidence"
   );
+  for (const asset of c?.assets || []) {
+    lines.push(
+      row([
+        "Classified Asset",
+        asset.fqdn || asset.hostname,
+        asset.asset_type || "hostname",
+        (asset.ip || []).join("; "),
+        asset.asset_state || "",
+        asset.exposure || "",
+        asset.dns_health || "",
+        asset.cloud_provider || "",
+        asset.cdn || "",
+        asset.dangling_candidate || "",
+        asset.confidence ?? "",
+      ])
+    );
+  }
 
   lines.push("");
   lines.push(
@@ -246,7 +432,7 @@ export function downloadCsvReport(report: CombinedScanReport) {
   const safe = report.target.replace(/[^a-zA-Z0-9._-]+/g, "_");
   const csv = reportToCsv(report);
   downloadBlob(
-    `sentinel-asset-scan-${safe}-${Date.now()}.csv`,
+    `argus-asset-scan-${safe}-${Date.now()}.csv`,
     new Blob([csv], { type: "text/csv;charset=utf-8" })
   );
 }
@@ -279,6 +465,22 @@ function tableHtml(headers: string[], rows: string[][]): string {
 export function reportToHtml(report: CombinedScanReport): string {
   const d = report.discovery;
   const p = report.intelligence;
+  const c = report.classification;
+  const summary = c?.summary;
+  const infra = report.infrastructure;
+  const infraSummary = infra?.summary;
+  const classRows = (c?.assets || []).map((a: ClassifiedAsset) => [
+    a.fqdn || a.hostname || "",
+    a.asset_type || "hostname",
+    (a.ip || []).join(", "),
+    a.asset_state || "",
+    a.exposure || "",
+    a.dns_health || "",
+    a.cloud_provider || "",
+    a.cdn || "",
+    a.dangling_candidate || "",
+    String(a.confidence ?? ""),
+  ]);
   const subRows = (d?.subdomains || []).map((s) => [
     s.fqdn || "",
     s.status || "",
@@ -297,23 +499,36 @@ export function reportToHtml(report: CombinedScanReport): string {
     String(rec.name ?? rec.host ?? ""),
     String(rec.value ?? rec.data ?? JSON.stringify(rec)),
   ]);
-  const certRows = (p?.certificates || []).map((c) => [
-    String(c.subject ?? c.common_name ?? ""),
-    String(c.issuer ?? ""),
-    String(c.not_before ?? c.valid_from ?? ""),
-    String(c.not_after ?? c.valid_to ?? ""),
+  const certRows = (p?.certificates || []).map((cert) => [
+    String(cert.subject ?? cert.common_name ?? ""),
+    String(cert.issuer ?? ""),
+    String(cert.not_before ?? cert.valid_from ?? ""),
+    String(cert.not_after ?? cert.valid_to ?? ""),
   ]);
   const asnRows = (p?.asn || []).map((a) => [
     String(a.asn ?? a.number ?? ""),
     String(a.org ?? a.name ?? a.organization ?? ""),
     String(a.prefix ?? a.cidr ?? ""),
   ]);
+  const infraRows = (infra?.assets || []).map((a: InfraAsset) => [
+    a.hostname || "",
+    (a.ip || []).join(", "),
+    (a.ports || [])
+      .filter((x) => x.state === "open")
+      .map((x) => `${x.port}/${x.service || "unknown"}`)
+      .join(", "),
+    a.operating_system || "",
+    String(a.http?.status ?? ""),
+    a.http?.title || "",
+    (a.technologies || []).map((t) => t.name).join(", "),
+    a.screenshots?.length ? String(a.screenshots.length) : "0",
+  ]);
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Sentinel Asset Scan — ${escHtml(report.target)}</title>
+  <title>Argus Asset Scan — ${escHtml(report.target)}</title>
   <style>
     :root { color-scheme: light; }
     body { font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; margin: 0; padding: 32px; color: #122; background: #fff; }
@@ -327,7 +542,7 @@ export function reportToHtml(report: CombinedScanReport): string {
     th, td { border: 1px solid #cfd6db; padding: 0.4rem 0.5rem; text-align: left; vertical-align: top; word-break: break-word; }
     th { background: #eef3f5; }
     .actions { margin: 1rem 0 1.5rem; }
-    button { background: #1fb8a0; color: #fff; border: 0; padding: 0.55rem 1rem; border-radius: 4px; font-weight: 600; cursor: pointer; }
+    button { background: #9aff9a; color: #000; border: 0; padding: 0.55rem 1rem; border-radius: 4px; font-weight: 600; cursor: pointer; }
     @media print {
       .actions { display: none; }
       body { padding: 12px; }
@@ -342,18 +557,62 @@ export function reportToHtml(report: CombinedScanReport): string {
     <button type="button" onclick="window.print()">Save as PDF</button>
     <span class="muted"> Use your browser print dialog → Save as PDF</span>
   </div>
-  <h1>Sentinel Asset Scan Report</h1>
-  <p class="muted">Combined discovery + intelligence export</p>
+  <h1>Argus Asset Scan Report</h1>
+  <p class="muted">Discovery + intelligence + classification + infrastructure export</p>
   <div class="meta">
     <div><strong>Target</strong> ${escHtml(report.target)}</div>
     <div><strong>Kind</strong> ${escHtml(report.kind)}</div>
     <div><strong>Generated</strong> ${escHtml(report.generatedAt)}</div>
     <div><strong>Discovery</strong> ${escHtml(report.discoveryStatus)} (${escHtml(report.discoveryJobId)})</div>
     <div><strong>Intelligence</strong> ${escHtml(report.intelligenceStatus)} (${escHtml(report.intelligenceJobId)})</div>
-    <div><strong>Discovery confidence</strong> ${escHtml(d?.confidence?.overall ?? "—")}</div>
-    <div><strong>Intel confidence</strong> ${escHtml(p?.confidence_score ?? "—")}</div>
-    <div><strong>Plugins run</strong> ${escHtml((d?.scan_metadata?.plugins_run || []).join(", ") || "—")}</div>
+    <div><strong>Classification</strong> ${escHtml(report.classificationStatus)} (${escHtml(report.classificationJobId)})</div>
+    <div><strong>Infrastructure</strong> ${escHtml(report.infrastructureStatus)} (${escHtml(report.infrastructureJobId)})</div>
   </div>
+
+  <h2>Asset Classification Summary</h2>
+  <div class="meta">
+    <div><strong>Total Assets</strong> ${escHtml(summary?.total_assets ?? 0)}</div>
+    <div><strong>External</strong> ${escHtml(summary?.external_assets ?? 0)}</div>
+    <div><strong>Internal</strong> ${escHtml(summary?.internal_assets ?? 0)}</div>
+    <div><strong>Unknown</strong> ${escHtml(summary?.unknown_assets ?? 0)}</div>
+    <div><strong>Live</strong> ${escHtml(summary?.live_assets ?? 0)}</div>
+    <div><strong>Dead</strong> ${escHtml(summary?.dead_assets ?? 0)}</div>
+    <div><strong>Dangling DNS</strong> ${escHtml(summary?.dangling_dns_candidates ?? 0)}</div>
+    <div><strong>Broken DNS</strong> ${escHtml(summary?.broken_dns_records ?? 0)}</div>
+    <div><strong>Wildcard DNS</strong> ${escHtml(summary?.wildcard_dns ?? 0)}</div>
+    <div><strong>Cloud Hosted</strong> ${escHtml(summary?.cloud_hosted_assets ?? 0)}</div>
+    <div><strong>CDN Protected</strong> ${escHtml(summary?.cdn_protected_assets ?? 0)}</div>
+  </div>
+
+  <h2>Infrastructure Summary</h2>
+  <div class="meta">
+    <div><strong>Total Hosts</strong> ${escHtml(infraSummary?.total_hosts ?? 0)}</div>
+    <div><strong>Total Live Hosts</strong> ${escHtml(infraSummary?.total_live_hosts ?? infraSummary?.total_live_assets ?? 0)}</div>
+    <div><strong>Scanned</strong> ${escHtml(infraSummary?.assets_scanned ?? 0)}</div>
+    <div><strong>Total Open Ports</strong> ${escHtml(infraSummary?.total_open_ports ?? infraSummary?.open_ports ?? 0)}</div>
+    <div><strong>Services</strong> ${escHtml(infraSummary?.services ?? 0)}</div>
+    <div><strong>HTTP</strong> ${escHtml(infraSummary?.http_services ?? 0)}</div>
+    <div><strong>HTTPS</strong> ${escHtml(infraSummary?.https_services ?? 0)}</div>
+    <div><strong>Screenshots</strong> ${escHtml(infraSummary?.screenshots ?? 0)}</div>
+    <div><strong>Most Common Ports</strong> ${escHtml((infraSummary?.most_common_ports || []).map((x) => `${x.port}×${x.count}`).join(", "))}</div>
+    <div><strong>Most Common Services</strong> ${escHtml((infraSummary?.most_common_services || []).map((x) => `${x.name}×${x.count}`).join(", "))}</div>
+    <div><strong>Most Common Technologies</strong> ${escHtml((infraSummary?.most_common_technologies || []).map((x) => `${x.name}×${x.count}`).join(", "))}</div>
+    <div><strong>Operating Systems</strong> ${escHtml((infraSummary?.operating_systems || []).map((x) => `${x.name}×${x.count}`).join(", "))}</div>
+    <div><strong>Top Web Servers</strong> ${escHtml((infraSummary?.top_web_servers || []).map((x) => `${x.name}×${x.count}`).join(", "))}</div>
+    <div><strong>Top Frameworks</strong> ${escHtml((infraSummary?.top_frameworks || []).map((x) => `${x.name}×${x.count}`).join(", "))}</div>
+  </div>
+
+  <h2>Infrastructure Assets (${infraRows.length})</h2>
+  ${tableHtml(
+    ["Hostname", "IP", "Open Ports/Services", "OS", "HTTP Status", "Title", "Technologies", "Screenshots"],
+    infraRows
+  )}
+
+  <h2>Classified Assets (${classRows.length})</h2>
+  ${tableHtml(
+    ["Asset", "Type", "IP Address", "Status", "Exposure", "DNS Health", "Cloud", "CDN", "Dangling", "Confidence"],
+    classRows
+  )}
 
   <h2>Subdomains (${subRows.length})</h2>
   ${tableHtml(["FQDN", "Status", "Confidence", "Sources", "IPs"], subRows)}
@@ -387,7 +646,7 @@ export function downloadPdfReport(report: CombinedScanReport) {
     // Popup blocked — fall back to HTML file download
     const safe = report.target.replace(/[^a-zA-Z0-9._-]+/g, "_");
     downloadBlob(
-      `sentinel-asset-scan-${safe}-${Date.now()}.html`,
+      `argus-asset-scan-${safe}-${Date.now()}.html`,
       new Blob([html], { type: "text/html;charset=utf-8" })
     );
     return;

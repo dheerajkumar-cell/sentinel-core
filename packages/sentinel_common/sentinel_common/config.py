@@ -80,6 +80,18 @@ class Settings(BaseSettings):
             "DISCOVERY_SERVICE_URL", "ASSET_DISCOVERY_URL"
         ),
     )
+    classification_service_url: str = Field(
+        default="http://localhost:8008",
+        validation_alias=AliasChoices(
+            "CLASSIFICATION_SERVICE_URL", "ASSET_CLASSIFICATION_URL"
+        ),
+    )
+    infrastructure_service_url: str = Field(
+        default="http://localhost:8009",
+        validation_alias=AliasChoices(
+            "INFRASTRUCTURE_SERVICE_URL", "INFRASTRUCTURE_DISCOVERY_URL"
+        ),
+    )
     api_gateway_url: str = Field(
         default="http://localhost:8000", validation_alias="API_GATEWAY_URL"
     )

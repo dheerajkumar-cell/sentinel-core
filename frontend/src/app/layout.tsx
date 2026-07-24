@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
-  title: "Sentinel Core",
+  title: "Argus",
   description: "Enterprise security research platform",
 };
 

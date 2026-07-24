@@ -13,6 +13,8 @@ SERVICES=(
   notification-service
   target-intelligence
   asset-discovery
+  asset-classification
+  infrastructure-discovery
 )
 
 echo "==> Migrating Sentinel Core services"
