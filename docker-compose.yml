@@ -28,15 +28,12 @@ x-shared-env: &shared-env
   TARGET_INTELLIGENCE_URL: http://target-intelligence:8006
   DISCOVERY_SERVICE_URL: http://asset-discovery:8007
   ASSET_DISCOVERY_URL: http://asset-discovery:8007
-<<<<<<< HEAD
-  WEB_ENUM_SERVICE_URL: http://web-enumeration:8008
-  WEB_ENUMERATION_URL: http://web-enumeration:8008
-=======
   CLASSIFICATION_SERVICE_URL: http://asset-classification:8008
   ASSET_CLASSIFICATION_URL: http://asset-classification:8008
   INFRASTRUCTURE_SERVICE_URL: http://infrastructure-discovery:8009
   INFRASTRUCTURE_DISCOVERY_URL: http://infrastructure-discovery:8009
->>>>>>> origin/main
+  WEB_ENUM_SERVICE_URL: http://web-enumeration:8010
+  WEB_ENUMERATION_URL: http://web-enumeration:8010
 
 
 services:
@@ -276,22 +273,6 @@ services:
       retries: 10
       start_period: 25s
 
-<<<<<<< HEAD
-  web-enumeration:
-    build:
-      context: .
-      dockerfile: services/web-enumeration/Dockerfile
-    environment:
-      <<: *shared-env
-      SERVICE_NAME: web-enumeration
-      SERVICE_PORT: "8008"
-      WE_HTTP_TIMEOUT_SECONDS: "10"
-      WE_WORKER_CONCURRENCY: "2"
-      WE_PROBE_CONCURRENCY: "20"
-      WE_MAX_HOSTS_PER_SCAN: "100"
-      WE_WORDLIST_PATH: data/wordlists/web-paths-small.txt
-      DISCOVERY_SERVICE_URL: http://asset-discovery:8007
-=======
   asset-classification:
     build:
       context: .
@@ -304,7 +285,6 @@ services:
       AC_CACHE_TTL_SECONDS: "3600"
       AC_WORKER_CONCURRENCY: "4"
       AC_DNS_LOOKUP_ENABLED: "true"
->>>>>>> origin/main
     ports:
       - "8008:8008"
     depends_on:
@@ -314,11 +294,6 @@ services:
         condition: service_healthy
       auth-service:
         condition: service_healthy
-<<<<<<< HEAD
-      asset-discovery:
-        condition: service_healthy
-=======
->>>>>>> origin/main
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8008/health/live || exit 1"]
       interval: 10s
@@ -326,8 +301,6 @@ services:
       retries: 10
       start_period: 25s
 
-<<<<<<< HEAD
-=======
   infrastructure-discovery:
     build:
       context: .
@@ -371,7 +344,38 @@ services:
       retries: 10
       start_period: 25s
 
->>>>>>> origin/main
+  web-enumeration:
+    build:
+      context: .
+      dockerfile: services/web-enumeration/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: web-enumeration
+      SERVICE_PORT: "8010"
+      WE_HTTP_TIMEOUT_SECONDS: "10"
+      WE_WORKER_CONCURRENCY: "2"
+      WE_PROBE_CONCURRENCY: "20"
+      WE_MAX_HOSTS_PER_SCAN: "100"
+      WE_WORDLIST_PATH: data/wordlists/web-paths-small.txt
+      DISCOVERY_SERVICE_URL: http://asset-discovery:8007
+    ports:
+      - "8010:8010"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      asset-discovery:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8010/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
   api-gateway:
     build:
       context: .
@@ -387,12 +391,9 @@ services:
       NOTIFICATION_SERVICE_URL: http://notification-service:8005
       INTELLIGENCE_SERVICE_URL: http://target-intelligence:8006
       DISCOVERY_SERVICE_URL: http://asset-discovery:8007
-<<<<<<< HEAD
-      WEB_ENUM_SERVICE_URL: http://web-enumeration:8008
-=======
       CLASSIFICATION_SERVICE_URL: http://asset-classification:8008
       INFRASTRUCTURE_SERVICE_URL: http://infrastructure-discovery:8009
->>>>>>> origin/main
+      WEB_ENUM_SERVICE_URL: http://web-enumeration:8010
     ports:
       - "8000:8000"
     depends_on:
@@ -410,13 +411,11 @@ services:
         condition: service_healthy
       asset-discovery:
         condition: service_healthy
-<<<<<<< HEAD
-      web-enumeration:
-=======
       asset-classification:
         condition: service_healthy
       infrastructure-discovery:
->>>>>>> origin/main
+        condition: service_healthy
+      web-enumeration:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health/live || exit 1"]

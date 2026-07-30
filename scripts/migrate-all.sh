@@ -13,12 +13,9 @@ SERVICES=(
   notification-service
   target-intelligence
   asset-discovery
-<<<<<<< HEAD
-  web-enumeration
-=======
   asset-classification
   infrastructure-discovery
->>>>>>> origin/main
+  web-enumeration
 )
 
 echo "==> Migrating Sentinel Core services"

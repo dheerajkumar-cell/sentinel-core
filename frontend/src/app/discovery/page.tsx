@@ -8,25 +8,18 @@ import {
   getStoredToken,
   listDiscoveryJobs,
   listIntelligenceJobs,
-<<<<<<< HEAD
   listWebEnumJobs,
-=======
   pollClassificationJob,
->>>>>>> origin/main
   pollDiscoveryJob,
   pollInfrastructureJob,
   pollIntelligenceJob,
-<<<<<<< HEAD
   pollWebEnumJob,
-  startAssetDiscovery,
-  startWebEnum,
-=======
   startAssetClassification,
   startAssetDiscovery,
   startInfrastructureScan,
+  startWebEnum,
   type ClassificationJob,
   type ClassifiedAsset,
->>>>>>> origin/main
   type DiscoveryJob,
   type InfraAsset,
   type InfrastructureJob,
@@ -48,12 +41,9 @@ type PipelineStage =
   | "idle"
   | "discovery"
   | "intelligence"
-<<<<<<< HEAD
-  | "web"
-=======
   | "classification"
   | "infrastructure"
->>>>>>> origin/main
+  | "web"
   | "done"
   | "failed";
 
@@ -215,14 +205,11 @@ export default function DiscoveryPage() {
   const [discoveryJob, setDiscoveryJob] = useState<DiscoveryJob | null>(null);
   const [intelligenceJob, setIntelligenceJob] =
     useState<IntelligenceJob | null>(null);
-<<<<<<< HEAD
-  const [webJob, setWebJob] = useState<WebEnumJob | null>(null);
-=======
   const [classificationJob, setClassificationJob] =
     useState<ClassificationJob | null>(null);
   const [infrastructureJob, setInfrastructureJob] =
     useState<InfrastructureJob | null>(null);
->>>>>>> origin/main
+  const [webJob, setWebJob] = useState<WebEnumJob | null>(null);
   const [stage, setStage] = useState<PipelineStage>("idle");
   const [filter, setFilter] = useState<AssetFilter>("all");
   const [infraFilter, setInfraFilter] = useState<InfraFilter>("all");
@@ -282,91 +269,6 @@ export default function DiscoveryPage() {
     | null
     | undefined;
   const profile = intelligenceJob?.profile;
-<<<<<<< HEAD
-  const webResult = (webJob?.result || null) as WebEnumResult | null;
-  const dnsReportReady = Boolean(discoveryResult || profile);
-  const webReportReady = Boolean(webResult);
-
-  async function onSubmitDns(token: string, targetValue: string, org?: string) {
-    setStage("discovery");
-    const dJob = await startAssetDiscovery(token, {
-      value: targetValue,
-      kind,
-      organization_name: org,
-      sync: false,
-      use_cache: false,
-    });
-    setDiscoveryJob(dJob);
-
-    const dDone = await pollDiscoveryJob(token, dJob.id, setDiscoveryJob);
-    setDiscoveryJob(dDone);
-
-    if (dDone.status === "failed") {
-      setStage("failed");
-      setError(dDone.error_message || "Discovery failed");
-      await refresh();
-      return;
-    }
-
-    setStage("intelligence");
-    const iJob = await gatherIntelligence(token, {
-      value: targetValue,
-      kind,
-      organization_name: org,
-      sync: false,
-      use_cache: false,
-    });
-    setIntelligenceJob(iJob);
-
-    const iDone = await pollIntelligenceJob(
-      token,
-      iJob.id,
-      setIntelligenceJob
-    );
-    setIntelligenceJob(iDone);
-
-    if (iDone.status === "failed" && !dDone.result) {
-      setStage("failed");
-      setError(iDone.error_message || "Intelligence failed");
-    } else {
-      setStage("done");
-      if (iDone.status === "failed") {
-        setError(
-          iDone.error_message ||
-            "Intelligence failed; discovery results are still available for export."
-        );
-      }
-    }
-  }
-
-  async function onSubmitWeb(token: string, targetValue: string) {
-    setStage("web");
-    // Prefer last completed discovery job for this target (resolved hosts)
-    const linked = discoveryJobs.find(
-      (j) =>
-        j.target_value === targetValue &&
-        j.result &&
-        (j.status === "completed" || j.status === "partial")
-    );
-    const wJob = await startWebEnum(token, {
-      value: targetValue,
-      hosts: linked ? undefined : [targetValue],
-      discovery_job_id: linked?.id,
-      sync: false,
-    });
-    setWebJob(wJob);
-
-    const wDone = await pollWebEnumJob(token, wJob.id, setWebJob);
-    setWebJob(wDone);
-
-    if (wDone.status === "failed") {
-      setStage("failed");
-      setError(wDone.error_message || "Web enumeration failed");
-    } else {
-      setStage("done");
-    }
-  }
-=======
   const classification = classificationJob?.result;
   const summary = classification?.summary;
   const classifiedAssets = classification?.assets || [];
@@ -381,10 +283,36 @@ export default function DiscoveryPage() {
     () => filterInfraAssets(infraAssets, infraFilter, infraQuery),
     [infraAssets, infraFilter, infraQuery]
   );
+  const webResult = (webJob?.result || null) as WebEnumResult | null;
   const reportReady = Boolean(
     discoveryResult || profile || classification || infrastructure
   );
->>>>>>> origin/main
+  const webReportReady = Boolean(webResult);
+
+  async function onSubmitWeb(token: string, targetValue: string) {
+    setStage("web");
+    const linked = discoveryJobs.find(
+      (j) =>
+        j.target_value === targetValue &&
+        j.result &&
+        (j.status === "completed" || j.status === "partial")
+    );
+    const wJob = await startWebEnum(token, {
+      value: targetValue,
+      hosts: linked ? undefined : [targetValue],
+      discovery_job_id: linked?.id,
+      sync: false,
+    });
+    setWebJob(wJob);
+    const wDone = await pollWebEnumJob(token, wJob.id, setWebJob);
+    setWebJob(wDone);
+    if (wDone.status === "failed") {
+      setStage("failed");
+      setError(wDone.error_message || "Web enumeration failed");
+    } else {
+      setStage("done");
+    }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -397,28 +325,27 @@ export default function DiscoveryPage() {
     setSubmitting(true);
     setDiscoveryJob(null);
     setIntelligenceJob(null);
-<<<<<<< HEAD
-    setWebJob(null);
-=======
     setClassificationJob(null);
     setInfrastructureJob(null);
+    setWebJob(null);
     setSelectedInfra(null);
     setFilter("all");
     setInfraFilter("all");
     setInfraQuery("");
-    setStage("discovery");
->>>>>>> origin/main
 
     const targetValue = value.trim();
     const org = orgName.trim() || undefined;
 
     try {
-<<<<<<< HEAD
       if (scanMode === "web") {
         await onSubmitWeb(token, targetValue);
-      } else {
-        await onSubmitDns(token, targetValue, org);
-=======
+        setValue("");
+        await refresh();
+        return;
+      }
+
+      setStage("discovery");
+
       // Stage 1 — Discovery
       const dJob = await startAssetDiscovery(token, {
         value: targetValue,
@@ -513,8 +440,8 @@ export default function DiscoveryPage() {
         );
       } else {
         setStage("done");
->>>>>>> origin/main
       }
+
       setValue("");
       await refresh();
     } catch (err) {
@@ -531,15 +458,12 @@ export default function DiscoveryPage() {
         return "Running discovery…";
       case "intelligence":
         return "Gathering intelligence…";
-<<<<<<< HEAD
-      case "web":
-        return "Running web enumeration…";
-=======
       case "classification":
         return "Classifying assets…";
       case "infrastructure":
         return "Discovering infrastructure…";
->>>>>>> origin/main
+      case "web":
+        return "Running web enumeration…";
       case "done":
         return "Scan complete — report ready";
       case "failed":
@@ -556,13 +480,9 @@ export default function DiscoveryPage() {
         Asset Scan
       </h1>
       <p className="muted" style={{ marginTop: "-0.5rem", marginBottom: "1.5rem" }}>
-<<<<<<< HEAD
-        Choose <strong>DNS discovery</strong> (subdomains + intelligence) or{" "}
+        Choose <strong>DNS discovery</strong> (full Argus pipeline) or{" "}
         <strong>Web enumeration</strong> (live HTTP + paths). They are separate
         features.
-=======
-        Pipeline: Discovery → Intelligence → Classification → Infrastructure → Report.
->>>>>>> origin/main
       </p>
 
       <div className="card" style={{ marginBottom: "1.5rem", maxWidth: 640 }}>
@@ -675,11 +595,6 @@ export default function DiscoveryPage() {
                 <span className="muted"> · {intelligenceJob.status}</span>
               ) : null}
             </li>
-<<<<<<< HEAD
-            <li className={stage === "done" && dnsReportReady ? "done" : ""}>
-              3. Report
-              {stage === "done" && dnsReportReady ? (
-=======
             <li
               className={
                 stage === "classification"
@@ -711,13 +626,13 @@ export default function DiscoveryPage() {
             <li className={stage === "done" && reportReady ? "done" : ""}>
               5. Report
               {stage === "done" && reportReady ? (
->>>>>>> origin/main
                 <span className="muted"> · ready</span>
               ) : null}
             </li>
           </ol>
         </div>
       ) : null}
+
 
       {stage !== "idle" && (scanMode === "web" || webJob) ? (
         <div className="card" style={{ marginBottom: "1.5rem" }}>
@@ -727,7 +642,7 @@ export default function DiscoveryPage() {
               <>
                 Status: <span className="mono">{webJob.status}</span>
                 {typeof webJob.progress === "number"
-                  ? ` (${Math.round(webJob.progress * 100)}%)`
+                  ? ` · ${Math.round(webJob.progress * 100)}%`
                   : ""}
               </>
             ) : (
@@ -737,29 +652,6 @@ export default function DiscoveryPage() {
         </div>
       ) : null}
 
-      {dnsReportReady ? (
-        <div className="card" style={{ marginBottom: "1.5rem" }}>
-          <h2 className="section-title">DNS report</h2>
-          <p className="muted" style={{ marginTop: 0 }}>
-            Combined discovery + intelligence + classification + infrastructure for{" "}
-            <span className="mono">{report.target}</span>
-          </p>
-          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-            <button type="button" onClick={() => downloadCsvReport(report)}>
-              Download CSV
-            </button>
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={() => downloadPdfReport(report)}
-            >
-              Download PDF
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-<<<<<<< HEAD
       {webReportReady && webResult ? (
         <div className="card" style={{ marginBottom: "1.5rem" }}>
           <h2 className="section-title">Web report</h2>
@@ -787,8 +679,47 @@ export default function DiscoveryPage() {
         </div>
       ) : null}
 
-      {dnsReportReady ? (
-=======
+      {webReportReady ? (
+        <div className="grid" style={{ marginBottom: "1.5rem" }}>
+          {[
+            ["Live URLs", (webResult?.live_urls || []).length],
+            ["Paths found", (webResult?.paths || []).length],
+            ["Plugins run", (webResult?.plugins_run || []).join(", ") || "—"],
+            [
+              "Plugins skipped",
+              (webResult?.plugins_skipped || []).join(", ") || "—",
+            ],
+          ].map(([label, val]) => (
+            <div key={String(label)} className="stat-card">
+              <div className="label">{label}</div>
+              <div className="value">{val}</div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {reportReady ? (
+        <div className="card" style={{ marginBottom: "1.5rem" }}>
+          <h2 className="section-title">Report</h2>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Combined discovery + intelligence + classification + infrastructure for{" "}
+            <span className="mono">{report.target}</span>
+          </p>
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+            <button type="button" onClick={() => downloadCsvReport(report)}>
+              Download CSV
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => downloadPdfReport(report)}
+            >
+              Download PDF
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {infraSummary ? (
         <>
           <h2 className="section-title">Infrastructure Summary</h2>
@@ -1101,7 +1032,6 @@ export default function DiscoveryPage() {
       ) : null}
 
       {discoveryResult || profile ? (
->>>>>>> origin/main
         <div className="grid" style={{ marginBottom: "1.5rem" }}>
           {[
             ["Subdomains", (discoveryResult?.subdomains || []).length],
@@ -1124,31 +1054,12 @@ export default function DiscoveryPage() {
         </div>
       ) : null}
 
-<<<<<<< HEAD
-      {webReportReady ? (
-        <div className="grid" style={{ marginBottom: "1.5rem" }}>
-          {[
-            ["Live URLs", (webResult?.live_urls || []).length],
-            ["Paths found", (webResult?.paths || []).length],
-            ["Plugins run", (webResult?.plugins_run || []).join(", ") || "—"],
-            [
-              "Plugins skipped",
-              (webResult?.plugins_skipped || []).join(", ") || "—",
-            ],
-          ].map(([label, val]) => (
-            <div key={String(label)} className="stat-card">
-              <div className="label">{label}</div>
-              <div className="value">{val}</div>
-            </div>
-          ))}
-=======
       {classification ? (
         <div className="card" style={{ marginBottom: "1.5rem" }}>
           <h2 className="section-title">Classification JSON</h2>
           <pre className="json-block">
             {JSON.stringify(classification, null, 2)}
           </pre>
->>>>>>> origin/main
         </div>
       ) : null}
 
@@ -1221,12 +1132,10 @@ export default function DiscoveryPage() {
                                   ij.profile
                               );
                               setIntelligenceJob(match || null);
-<<<<<<< HEAD
+                              setClassificationJob(null);
+                              setInfrastructureJob(null);
                               setWebJob(null);
                               setScanMode("dns");
-=======
-                              setClassificationJob(null);
->>>>>>> origin/main
                               setStage("done");
                             }}
                             disabled={!j.result}
@@ -1237,60 +1146,6 @@ export default function DiscoveryPage() {
                       </tr>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
-          )}
-<<<<<<< HEAD
-
-          <h2 className="section-title">Recent intelligence jobs</h2>
-          {intelligenceJobs.length === 0 ? (
-            <p className="muted">No intelligence jobs yet.</p>
-          ) : (
-            <div className="table-wrap" style={{ marginBottom: "1.5rem" }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Target</th>
-                    <th>Kind</th>
-                    <th>Status</th>
-                    <th>Confidence</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {intelligenceJobs.map((j) => (
-                    <tr key={j.id}>
-                      <td className="mono">{j.target_value}</td>
-                      <td>{j.target_kind}</td>
-                      <td>
-                        <span className={`badge status-${j.status}`}>
-                          {j.status}
-                        </span>
-                      </td>
-                      <td>{j.profile?.confidence_score ?? "—"}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn-ghost btn-small"
-                          onClick={() => {
-                            setIntelligenceJob(j);
-                            const match = discoveryJobs.find(
-                              (dj) =>
-                                dj.target_value === j.target_value && dj.result
-                            );
-                            setDiscoveryJob(match || null);
-                            setWebJob(null);
-                            setScanMode("dns");
-                            setStage("done");
-                          }}
-                          disabled={!j.profile}
-                        >
-                          View
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
                 </tbody>
               </table>
             </div>
@@ -1332,6 +1187,8 @@ export default function DiscoveryPage() {
                               setWebJob(j);
                               setDiscoveryJob(null);
                               setIntelligenceJob(null);
+                              setClassificationJob(null);
+                              setInfrastructureJob(null);
                               setScanMode("web");
                               setStage("done");
                             }}
@@ -1347,8 +1204,6 @@ export default function DiscoveryPage() {
               </table>
             </div>
           )}
-=======
->>>>>>> origin/main
         </section>
       ) : null}
     </main>

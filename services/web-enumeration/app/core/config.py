@@ -8,7 +8,7 @@ from sentinel_common.config import Settings as BaseSettings
 
 class Settings(BaseSettings):
     service_name: str = Field(default="web-enumeration", alias="SERVICE_NAME")
-    service_port: int = Field(default=8008, alias="SERVICE_PORT")
+    service_port: int = Field(default=8010, alias="SERVICE_PORT")
 
     http_timeout_seconds: float = Field(
         default=10.0, validation_alias="WE_HTTP_TIMEOUT_SECONDS"

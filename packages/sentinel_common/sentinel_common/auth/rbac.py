@@ -44,15 +44,12 @@ PERMISSIONS: frozenset[str] = frozenset(
         "intelligence:write",
         "discovery:read",
         "discovery:write",
-<<<<<<< HEAD
-        "webenum:read",
-        "webenum:write",
-=======
         "classification:read",
         "classification:write",
         "infrastructure:read",
         "infrastructure:write",
->>>>>>> origin/main
+        "webenum:read",
+        "webenum:write",
     }
 )
 
@@ -67,12 +64,9 @@ PERMISSION_GROUPS: dict[str, frozenset[str]] = {
     "dashboard:*": frozenset(p for p in PERMISSIONS if p.startswith("dashboard:")),
     "intelligence:*": frozenset(p for p in PERMISSIONS if p.startswith("intelligence:")),
     "discovery:*": frozenset(p for p in PERMISSIONS if p.startswith("discovery:")),
-<<<<<<< HEAD
-    "webenum:*": frozenset(p for p in PERMISSIONS if p.startswith("webenum:")),
-=======
     "classification:*": frozenset(p for p in PERMISSIONS if p.startswith("classification:")),
     "infrastructure:*": frozenset(p for p in PERMISSIONS if p.startswith("infrastructure:")),
->>>>>>> origin/main
+    "webenum:*": frozenset(p for p in PERMISSIONS if p.startswith("webenum:")),
     "reports:export": frozenset({"reports:export"}),
 }
 
@@ -111,15 +105,12 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "intelligence:write",
             "discovery:read",
             "discovery:write",
-<<<<<<< HEAD
-            "webenum:read",
-            "webenum:write",
-=======
             "classification:read",
             "classification:write",
             "infrastructure:read",
             "infrastructure:write",
->>>>>>> origin/main
+            "webenum:read",
+            "webenum:write",
         }
     ),
     Role.ANALYST: frozenset(
@@ -140,15 +131,12 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "intelligence:write",
             "discovery:read",
             "discovery:write",
-<<<<<<< HEAD
-            "webenum:read",
-            "webenum:write",
-=======
             "classification:read",
             "classification:write",
             "infrastructure:read",
             "infrastructure:write",
->>>>>>> origin/main
+            "webenum:read",
+            "webenum:write",
         }
     ),
     Role.VIEWER: frozenset(
@@ -161,12 +149,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "dashboard:read",
             "intelligence:read",
             "discovery:read",
-<<<<<<< HEAD
-            "webenum:read",
-=======
             "classification:read",
             "infrastructure:read",
->>>>>>> origin/main
+            "webenum:read",
         }
     ),
     Role.AUDITOR: frozenset(
@@ -181,12 +166,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "reports:export",
             "intelligence:read",
             "discovery:read",
-<<<<<<< HEAD
-            "webenum:read",
-=======
             "classification:read",
             "infrastructure:read",
->>>>>>> origin/main
+            "webenum:read",
         }
     ),
 }

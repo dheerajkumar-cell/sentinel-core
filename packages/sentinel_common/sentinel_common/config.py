@@ -80,12 +80,6 @@ class Settings(BaseSettings):
             "DISCOVERY_SERVICE_URL", "ASSET_DISCOVERY_URL"
         ),
     )
-<<<<<<< HEAD
-    web_enum_service_url: str = Field(
-        default="http://localhost:8008",
-        validation_alias=AliasChoices(
-            "WEB_ENUM_SERVICE_URL", "WEB_ENUMERATION_URL"
-=======
     classification_service_url: str = Field(
         default="http://localhost:8008",
         validation_alias=AliasChoices(
@@ -96,7 +90,12 @@ class Settings(BaseSettings):
         default="http://localhost:8009",
         validation_alias=AliasChoices(
             "INFRASTRUCTURE_SERVICE_URL", "INFRASTRUCTURE_DISCOVERY_URL"
->>>>>>> origin/main
+        ),
+    )
+    web_enum_service_url: str = Field(
+        default="http://localhost:8010",
+        validation_alias=AliasChoices(
+            "WEB_ENUM_SERVICE_URL", "WEB_ENUMERATION_URL"
         ),
     )
     api_gateway_url: str = Field(

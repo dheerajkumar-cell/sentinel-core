@@ -60,12 +60,6 @@ ROUTE_TABLE: list[dict[str, str]] = [
         "description": "Asset Discovery Engine (external attack surface discovery)",
     },
     {
-<<<<<<< HEAD
-        "name": "web-enum",
-        "prefix": "/api/v1/web-enum",
-        "env": "web_enum_service_url",
-        "description": "Web Enumeration (live HTTP + path discovery)",
-=======
         "name": "classification",
         "prefix": "/api/v1/classification",
         "env": "classification_service_url",
@@ -76,7 +70,12 @@ ROUTE_TABLE: list[dict[str, str]] = [
         "prefix": "/api/v1/infrastructure",
         "env": "infrastructure_service_url",
         "description": "Infrastructure Discovery Engine (ports/services/tech — no vuln scan)",
->>>>>>> origin/main
+    },
+    {
+        "name": "web-enum",
+        "prefix": "/api/v1/web-enum",
+        "env": "web_enum_service_url",
+        "description": "Web Enumeration Engine (live HTTP probe + path discovery)",
     },
 ]
 
@@ -91,12 +90,9 @@ def build_route_table(settings: Settings) -> list[UpstreamRoute]:
         "notification_service_url": settings.notification_service_url,
         "intelligence_service_url": settings.intelligence_service_url,
         "discovery_service_url": settings.discovery_service_url,
-<<<<<<< HEAD
-        "web_enum_service_url": settings.web_enum_service_url,
-=======
         "classification_service_url": settings.classification_service_url,
         "infrastructure_service_url": settings.infrastructure_service_url,
->>>>>>> origin/main
+        "web_enum_service_url": settings.web_enum_service_url,
     }
     routes: list[UpstreamRoute] = []
     for entry in ROUTE_TABLE:
