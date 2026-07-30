@@ -28,6 +28,8 @@ x-shared-env: &shared-env
   TARGET_INTELLIGENCE_URL: http://target-intelligence:8006
   DISCOVERY_SERVICE_URL: http://asset-discovery:8007
   ASSET_DISCOVERY_URL: http://asset-discovery:8007
+  WEB_ENUM_SERVICE_URL: http://web-enumeration:8008
+  WEB_ENUMERATION_URL: http://web-enumeration:8008
 
 
 services:
@@ -267,6 +269,38 @@ services:
       retries: 10
       start_period: 25s
 
+  web-enumeration:
+    build:
+      context: .
+      dockerfile: services/web-enumeration/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: web-enumeration
+      SERVICE_PORT: "8008"
+      WE_HTTP_TIMEOUT_SECONDS: "10"
+      WE_WORKER_CONCURRENCY: "2"
+      WE_PROBE_CONCURRENCY: "20"
+      WE_MAX_HOSTS_PER_SCAN: "100"
+      WE_WORDLIST_PATH: data/wordlists/web-paths-small.txt
+      DISCOVERY_SERVICE_URL: http://asset-discovery:8007
+    ports:
+      - "8008:8008"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      asset-discovery:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8008/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
   api-gateway:
     build:
       context: .
@@ -282,6 +316,7 @@ services:
       NOTIFICATION_SERVICE_URL: http://notification-service:8005
       INTELLIGENCE_SERVICE_URL: http://target-intelligence:8006
       DISCOVERY_SERVICE_URL: http://asset-discovery:8007
+      WEB_ENUM_SERVICE_URL: http://web-enumeration:8008
     ports:
       - "8000:8000"
     depends_on:
@@ -298,6 +333,8 @@ services:
       target-intelligence:
         condition: service_healthy
       asset-discovery:
+        condition: service_healthy
+      web-enumeration:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health/live || exit 1"]

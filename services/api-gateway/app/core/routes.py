@@ -59,6 +59,12 @@ ROUTE_TABLE: list[dict[str, str]] = [
         "env": "discovery_service_url",
         "description": "Asset Discovery Engine (external attack surface discovery)",
     },
+    {
+        "name": "web-enum",
+        "prefix": "/api/v1/web-enum",
+        "env": "web_enum_service_url",
+        "description": "Web Enumeration (live HTTP + path discovery)",
+    },
 ]
 
 
@@ -72,6 +78,7 @@ def build_route_table(settings: Settings) -> list[UpstreamRoute]:
         "notification_service_url": settings.notification_service_url,
         "intelligence_service_url": settings.intelligence_service_url,
         "discovery_service_url": settings.discovery_service_url,
+        "web_enum_service_url": settings.web_enum_service_url,
     }
     routes: list[UpstreamRoute] = []
     for entry in ROUTE_TABLE:

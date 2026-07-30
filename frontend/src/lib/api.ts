@@ -402,4 +402,116 @@ export async function deleteDiscoveryJob(
   }
 }
 
+export type ScanMode = "dns" | "web";
+
+export type WebEnumJob = {
+  id: string;
+  target_value: string;
+  hosts?: string[];
+  status: string;
+  progress?: number;
+  result?: WebEnumResult | null;
+  error_message?: string | null;
+  discovery_job_id?: string | null;
+  created_at?: string | null;
+  completed_at?: string | null;
+};
+
+export type WebEnumResult = {
+  schema_version?: string;
+  object_type?: string;
+  target?: string;
+  hosts_input?: string[];
+  live_urls?: Array<{
+    url?: string;
+    host?: string;
+    status_code?: number | null;
+    title?: string | null;
+    content_length?: number | null;
+    content_type?: string | null;
+    tech?: string[];
+    final_url?: string | null;
+    source?: string;
+  }>;
+  paths?: Array<{
+    url?: string;
+    host?: string;
+    path?: string;
+    status_code?: number | null;
+    content_length?: number | null;
+    content_type?: string | null;
+    source?: string;
+  }>;
+  plugins_run?: string[];
+  plugins_skipped?: string[];
+  plugins_failed?: string[];
+};
+
+export async function startWebEnum(
+  token: string,
+  input: {
+    value: string;
+    hosts?: string[];
+    discovery_job_id?: string;
+    sync?: boolean;
+  }
+): Promise<WebEnumJob> {
+  const res = await fetch(`${API_URL}/api/v1/web-enum/scan`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({
+      sync: false,
+      ...input,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to start web enumeration"));
+  }
+  return res.json();
+}
+
+export async function listWebEnumJobs(token: string): Promise<WebEnumJob[]> {
+  const res = await fetch(`${API_URL}/api/v1/web-enum/jobs?limit=50`, {
+    method: "GET",
+    headers: authHeaders(token),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load web enum jobs"));
+  }
+  const body = await res.json();
+  return body.items ?? [];
+}
+
+export async function getWebEnumJob(
+  token: string,
+  jobId: string
+): Promise<WebEnumJob> {
+  const res = await fetch(`${API_URL}/api/v1/web-enum/jobs/${jobId}`, {
+    method: "GET",
+    headers: authHeaders(token),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load web enum job"));
+  }
+  return res.json();
+}
+
+export async function pollWebEnumJob(
+  token: string,
+  jobId: string,
+  onUpdate?: (job: WebEnumJob) => void,
+  maxAttempts = 90
+): Promise<WebEnumJob> {
+  let current = await getWebEnumJob(token, jobId);
+  onUpdate?.(current);
+  for (let i = 0; i < maxAttempts && !TERMINAL.has(current.status); i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    current = await getWebEnumJob(token, jobId);
+    onUpdate?.(current);
+  }
+  return current;
+}
+
 export { API_URL };

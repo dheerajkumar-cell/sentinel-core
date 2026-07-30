@@ -405,3 +405,84 @@ export function downloadPdfReport(report: CombinedScanReport) {
     }
   };
 }
+
+export type WebEnumReport = {
+  target: string;
+  generatedAt: string;
+  jobId?: string;
+  status?: string;
+  liveUrls: Array<{
+    url?: string;
+    host?: string;
+    status_code?: number | null;
+    title?: string | null;
+    content_type?: string | null;
+    source?: string;
+  }>;
+  paths: Array<{
+    url?: string;
+    host?: string;
+    path?: string;
+    status_code?: number | null;
+    content_type?: string | null;
+    source?: string;
+  }>;
+  pluginsRun: string[];
+  pluginsSkipped: string[];
+};
+
+export function webEnumToCsv(report: WebEnumReport): string {
+  const lines: string[] = [];
+  lines.push("Section,Field,Value");
+  lines.push(row(["Summary", "Target", report.target]));
+  lines.push(row(["Summary", "Generated at", report.generatedAt]));
+  lines.push(row(["Summary", "Job", report.jobId || ""]));
+  lines.push(row(["Summary", "Status", report.status || ""]));
+  lines.push(row(["Summary", "Live URLs", report.liveUrls.length]));
+  lines.push(row(["Summary", "Paths", report.paths.length]));
+  lines.push(row(["Summary", "Plugins run", report.pluginsRun.join("; ")]));
+  lines.push(
+    row(["Summary", "Plugins skipped", report.pluginsSkipped.join("; ")])
+  );
+
+  lines.push("");
+  lines.push("Section,URL,Host,Status,Title,Content-Type,Source");
+  for (const u of report.liveUrls) {
+    lines.push(
+      row([
+        "LiveHost",
+        u.url || "",
+        u.host || "",
+        u.status_code ?? "",
+        u.title || "",
+        u.content_type || "",
+        u.source || "",
+      ])
+    );
+  }
+
+  lines.push("");
+  lines.push("Section,URL,Host,Path,Status,Content-Type,Source");
+  for (const p of report.paths) {
+    lines.push(
+      row([
+        "WebPath",
+        p.url || "",
+        p.host || "",
+        p.path || "",
+        p.status_code ?? "",
+        p.content_type || "",
+        p.source || "",
+      ])
+    );
+  }
+  return lines.join("\n");
+}
+
+export function downloadWebEnumCsv(report: WebEnumReport) {
+  const safe = report.target.replace(/[^a-zA-Z0-9._-]+/g, "_");
+  downloadBlob(
+    `sentinel-web-enum-${safe}-${Date.now()}.csv`,
+    new Blob([webEnumToCsv(report)], { type: "text/csv;charset=utf-8" })
+  );
+}

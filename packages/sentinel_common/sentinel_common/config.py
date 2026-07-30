@@ -80,6 +80,12 @@ class Settings(BaseSettings):
             "DISCOVERY_SERVICE_URL", "ASSET_DISCOVERY_URL"
         ),
     )
+    web_enum_service_url: str = Field(
+        default="http://localhost:8008",
+        validation_alias=AliasChoices(
+            "WEB_ENUM_SERVICE_URL", "WEB_ENUMERATION_URL"
+        ),
+    )
     api_gateway_url: str = Field(
         default="http://localhost:8000", validation_alias="API_GATEWAY_URL"
     )
