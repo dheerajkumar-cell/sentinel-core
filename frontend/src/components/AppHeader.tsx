@@ -22,7 +22,7 @@ export function AppHeader() {
   return (
     <header className="header">
       <div className="brand">
-        Sentinel <span>Core</span>
+        Argus
       </div>
       <nav className="nav">
         {links.map((link) => (

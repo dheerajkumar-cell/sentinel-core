@@ -40,7 +40,7 @@ export default function LoginPage() {
     <div className="login-wrap">
       <div className="card login-card">
         <div className="brand">
-          Sentinel <span>Core</span>
+          Argus
         </div>
         <h1>Sign in</h1>
         <p className="lead">Access the security research control plane.</p>

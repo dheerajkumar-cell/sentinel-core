@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: asset-classification
+  namespace: sentinel-core
+  labels:
+    app: asset-classification
+    app.kubernetes.io/part-of: sentinel-core
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: asset-classification
+  template:
+    metadata:
+      labels:
+        app: asset-classification
+    spec:
+      containers:
+        - name: asset-classification
+          image: sentinel-core/asset-classification:latest
+          ports:
+            - containerPort: 8008
+          envFrom:
+            - configMapRef:
+                name: sentinel-core-config
+            - secretRef:
+                name: sentinel-core-secrets
+          env:
+            - name: SERVICE_NAME
+              value: asset-classification
+            - name: SERVICE_PORT
+              value: "8008"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: sentinel-core-secrets
+                  key: DATABASE_URL
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8008
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8008
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: asset-classification
+  namespace: sentinel-core
+spec:
+  selector:
+    app: asset-classification
+  ports:
+    - port: 8008
+      targetPort: 8008

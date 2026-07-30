@@ -28,8 +28,15 @@ x-shared-env: &shared-env
   TARGET_INTELLIGENCE_URL: http://target-intelligence:8006
   DISCOVERY_SERVICE_URL: http://asset-discovery:8007
   ASSET_DISCOVERY_URL: http://asset-discovery:8007
+<<<<<<< HEAD
   WEB_ENUM_SERVICE_URL: http://web-enumeration:8008
   WEB_ENUMERATION_URL: http://web-enumeration:8008
+=======
+  CLASSIFICATION_SERVICE_URL: http://asset-classification:8008
+  ASSET_CLASSIFICATION_URL: http://asset-classification:8008
+  INFRASTRUCTURE_SERVICE_URL: http://infrastructure-discovery:8009
+  INFRASTRUCTURE_DISCOVERY_URL: http://infrastructure-discovery:8009
+>>>>>>> origin/main
 
 
 services:
@@ -269,6 +276,7 @@ services:
       retries: 10
       start_period: 25s
 
+<<<<<<< HEAD
   web-enumeration:
     build:
       context: .
@@ -283,6 +291,20 @@ services:
       WE_MAX_HOSTS_PER_SCAN: "100"
       WE_WORDLIST_PATH: data/wordlists/web-paths-small.txt
       DISCOVERY_SERVICE_URL: http://asset-discovery:8007
+=======
+  asset-classification:
+    build:
+      context: .
+      dockerfile: services/asset-classification/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: asset-classification
+      SERVICE_PORT: "8008"
+      AC_HTTP_TIMEOUT_SECONDS: "15"
+      AC_CACHE_TTL_SECONDS: "3600"
+      AC_WORKER_CONCURRENCY: "4"
+      AC_DNS_LOOKUP_ENABLED: "true"
+>>>>>>> origin/main
     ports:
       - "8008:8008"
     depends_on:
@@ -292,8 +314,11 @@ services:
         condition: service_healthy
       auth-service:
         condition: service_healthy
+<<<<<<< HEAD
       asset-discovery:
         condition: service_healthy
+=======
+>>>>>>> origin/main
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8008/health/live || exit 1"]
       interval: 10s
@@ -301,6 +326,52 @@ services:
       retries: 10
       start_period: 25s
 
+<<<<<<< HEAD
+=======
+  infrastructure-discovery:
+    build:
+      context: .
+      dockerfile: services/infrastructure-discovery/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: infrastructure-discovery
+      SERVICE_PORT: "8009"
+      ID_WORKER_CONCURRENCY: "4"
+      ID_ASSET_CONCURRENCY: "4"
+      ID_PORT_SCAN_MODE: top100
+      ID_TOP_PORTS: "100"
+      ID_SCAN_RATE_LIMIT: "500"
+      ID_MASSCAN_RATE_LIMIT: "1000"
+      ID_PLUGIN_RETRIES: "2"
+      ID_NMAP_SAFE_SCRIPTS_ENABLED: "false"
+      ID_INCLUDE_INTERNAL: "false"
+      ID_INCLUDE_DEAD: "false"
+      ID_SCREENSHOT_DIR: /app/data/screenshots
+    ports:
+      - "8009:8009"
+    volumes:
+      - infra_screenshots:/app/data/screenshots
+    # Masscan needs raw-socket access to craft/read packets directly. Without
+    # these capabilities it degrades gracefully and Naabu still covers port
+    # discovery, so this is best-effort rather than required.
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8009/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
+>>>>>>> origin/main
   api-gateway:
     build:
       context: .
@@ -316,7 +387,12 @@ services:
       NOTIFICATION_SERVICE_URL: http://notification-service:8005
       INTELLIGENCE_SERVICE_URL: http://target-intelligence:8006
       DISCOVERY_SERVICE_URL: http://asset-discovery:8007
+<<<<<<< HEAD
       WEB_ENUM_SERVICE_URL: http://web-enumeration:8008
+=======
+      CLASSIFICATION_SERVICE_URL: http://asset-classification:8008
+      INFRASTRUCTURE_SERVICE_URL: http://infrastructure-discovery:8009
+>>>>>>> origin/main
     ports:
       - "8000:8000"
     depends_on:
@@ -334,7 +410,13 @@ services:
         condition: service_healthy
       asset-discovery:
         condition: service_healthy
+<<<<<<< HEAD
       web-enumeration:
+=======
+      asset-classification:
+        condition: service_healthy
+      infrastructure-discovery:
+>>>>>>> origin/main
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health/live || exit 1"]
@@ -359,3 +441,4 @@ services:
 
 volumes:
   postgres_data:
+  infra_screenshots:
