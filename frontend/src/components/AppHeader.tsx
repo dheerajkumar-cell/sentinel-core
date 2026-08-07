@@ -17,6 +17,7 @@ export function AppHeader() {
     { href: "/dashboard", label: "Overview" },
     { href: "/scans", label: "Scans" },
     { href: "/discovery", label: "Asset Scan" },
+    { href: "/vulnerability", label: "Vuln Intel" },
   ];
 
   return (

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Optional
 
 import httpx
 from sqlalchemy import select
@@ -52,7 +52,11 @@ class ScheduleTickWorker:
             except asyncio.TimeoutError:
                 continue
 
-    async def _create_scan(self, *, name: str, target: str, schedule_id: str) -> None:
+    def _pipeline(self, meta: dict[str, Any] | None) -> str:
+        raw = str((meta or {}).get("pipeline") or (meta or {}).get("scan_type") or "scan")
+        return raw.strip().lower()
+
+    async def _create_orchestrator_scan(self, *, name: str, target: str, schedule_id: str) -> None:
         base = (self._settings.scan_service_url or "").rstrip("/")
         if not base:
             logger.info("schedule_scan_skipped_no_orchestrator_url", schedule_id=schedule_id)
@@ -94,6 +98,56 @@ class ScheduleTickWorker:
         except Exception as exc:
             logger.warning("schedule_scan_create_error", schedule_id=schedule_id, error=str(exc))
 
+    async def _create_vulnerability_scan(
+        self, *, target: str, schedule_id: str
+    ) -> None:
+        """Automate Vulnerability Intelligence (includes Nmap NSE) on a schedule."""
+        base = (self._settings.vulnerability_service_url or "").rstrip("/")
+        if not base:
+            logger.info(
+                "schedule_vuln_scan_skipped_no_url",
+                schedule_id=schedule_id,
+            )
+            return
+        token = create_access_token(
+            subject=f"scheduler:{schedule_id}",
+            email="scheduler@sentinel.local",
+            roles=["scheduler"],
+            permissions=["vulnerability:write", "vulnerability:read"],
+            expires_minutes=5,
+        )
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                res = await client.post(
+                    f"{base}/api/v1/vulnerability/scan",
+                    json={"target": target, "sync": False},
+                    headers={
+                        "Authorization": f"Bearer {token}",
+                        "Content-Type": "application/json",
+                    },
+                )
+            if res.is_success:
+                body = res.json() if res.content else {}
+                logger.info(
+                    "schedule_vuln_scan_created",
+                    schedule_id=schedule_id,
+                    scan_id=body.get("scan_id"),
+                    status=res.status_code,
+                )
+            else:
+                logger.warning(
+                    "schedule_vuln_scan_create_failed",
+                    schedule_id=schedule_id,
+                    status=res.status_code,
+                    body=res.text[:300],
+                )
+        except Exception as exc:
+            logger.warning(
+                "schedule_vuln_scan_create_error",
+                schedule_id=schedule_id,
+                error=str(exc),
+            )
+
     async def _tick(self) -> None:
         factory = get_session_factory()
         now = datetime.now(timezone.utc)
@@ -106,12 +160,14 @@ class ScheduleTickWorker:
             result = await session.execute(stmt)
             due = list(result.scalars().all())
             for row in due:
+                meta = dict(row.meta or {})
                 payload = {
                     "schedule_id": str(row.id),
                     "name": row.name,
                     "target": row.target,
                     "cron_expression": row.cron_expression,
                     "triggered_at": now.isoformat(),
+                    "pipeline": self._pipeline(meta),
                 }
                 if self._bus is not None and self._bus.connected:
                     try:
@@ -129,14 +185,21 @@ class ScheduleTickWorker:
                 else:
                     logger.info("schedule_trigger_skipped_no_broker", schedule_id=str(row.id))
 
-                await self._create_scan(
-                    name=f"[scheduled] {row.name}",
-                    target=row.target,
-                    schedule_id=str(row.id),
-                )
+                pipeline = self._pipeline(meta)
+                if pipeline in {"vulnerability", "vuln", "vi", "nmap"}:
+                    await self._create_vulnerability_scan(
+                        target=row.target,
+                        schedule_id=str(row.id),
+                    )
+                else:
+                    await self._create_orchestrator_scan(
+                        name=f"[scheduled] {row.name}",
+                        target=row.target,
+                        schedule_id=str(row.id),
+                    )
 
                 next_run, still_enabled = advance_after_run(
-                    row.cron_expression, dict(row.meta or {}), now
+                    row.cron_expression, meta, now
                 )
                 row.last_run_at = now
                 row.next_run_at = next_run

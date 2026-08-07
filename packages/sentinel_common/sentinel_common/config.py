@@ -98,6 +98,12 @@ class Settings(BaseSettings):
             "WEB_ENUM_SERVICE_URL", "WEB_ENUMERATION_URL"
         ),
     )
+    vulnerability_service_url: str = Field(
+        default="http://localhost:8011",
+        validation_alias=AliasChoices(
+            "VULNERABILITY_SERVICE_URL", "VULNERABILITY_INTELLIGENCE_URL"
+        ),
+    )
     api_gateway_url: str = Field(
         default="http://localhost:8000", validation_alias="API_GATEWAY_URL"
     )

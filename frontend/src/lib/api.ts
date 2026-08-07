@@ -676,6 +676,21 @@ export async function getInfrastructureJob(
   return res.json();
 }
 
+export async function listInfrastructureJobs(
+  token: string
+): Promise<InfrastructureJob[]> {
+  const res = await fetch(`${API_URL}/api/v1/infrastructure/jobs?limit=50`, {
+    method: "GET",
+    headers: authHeaders(token),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load infrastructure jobs"));
+  }
+  const body = await res.json();
+  return body.items ?? [];
+}
+
 export async function pollInfrastructureJob(
   token: string,
   jobId: string,
@@ -803,6 +818,245 @@ export async function pollWebEnumJob(
     onUpdate?.(current);
   }
   return current;
+}
+
+/* ── Vulnerability Intelligence ─────────────────────────────────────── */
+
+export type VulnSeverity = "critical" | "high" | "medium" | "low" | "info";
+
+export type VulnFinding = {
+  finding_id: string;
+  asset_id: string;
+  scanner: string;
+  category: string;
+  title: string;
+  description: string;
+  severity: VulnSeverity;
+  cve?: string | null;
+  cvss?: number | null;
+  cwe?: string | null;
+  affected_service?: string | null;
+  affected_port?: number | null;
+  protocol?: string | null;
+  url?: string | null;
+  evidence: string;
+  references?: string[];
+  raw_output_location?: string;
+  confidence: number;
+  discovered_at: string;
+  scanner_evidence?: Array<{
+    scanner: string;
+    severity: VulnSeverity;
+    confidence: number;
+    timestamp: string;
+    raw_output_location: string;
+  }>;
+};
+
+export type VulnCoverage = {
+  network: string;
+  web: string;
+  tls: string;
+  api: string;
+  authenticated: string;
+  skipped_unauthorized: string[];
+};
+
+export type VulnIntelligenceResult = {
+  schema_version?: string;
+  object_type?: string;
+  scan_metadata?: {
+    scan_id: string;
+    started_at?: string | null;
+    completed_at?: string | null;
+    requested_by?: string | null;
+  };
+  assets_scanned?: string[];
+  findings?: VulnFinding[];
+  scanner_statistics?: Array<{
+    plugin: string;
+    scan_type: string;
+    status: string;
+    duration_ms?: number;
+    findings_count?: number;
+    retry_count?: number;
+    error?: string | null;
+    skipped_reason?: string | null;
+  }>;
+  coverage?: VulnCoverage;
+  confidence?: number;
+  execution_summary?: Record<string, unknown>;
+  recommendations?: string[];
+  next_actions?: string[];
+};
+
+export type VulnScanStatus = {
+  scan_id: string;
+  status: string;
+  progress: number;
+  target?: string | null;
+  target_kind?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  duration_seconds?: number | null;
+  completed_scanners?: string[];
+  running_scanners?: string[];
+  failed_scanners?: string[];
+  skipped_scanners?: Array<{ scanner: string; reason: string }>;
+  scanner_execution_times?: Record<string, number>;
+  error_message?: string | null;
+  result?: VulnIntelligenceResult | null;
+};
+
+export type VulnScanResults = {
+  scan_id: string;
+  status: string;
+  target?: string | null;
+  findings: VulnFinding[];
+  coverage: VulnCoverage;
+  statistics: Array<{
+    plugin: string;
+    scan_type: string;
+    status: string;
+    duration_ms?: number;
+    findings_count?: number;
+    retry_count?: number;
+    error?: string | null;
+    skipped_reason?: string | null;
+  }>;
+  execution_summary?: Record<string, unknown>;
+  confidence?: number;
+  recommendations?: string[];
+  next_actions?: string[];
+  vulnerability_intelligence?: VulnIntelligenceResult | null;
+};
+
+export async function startVulnerabilityScan(
+  token: string,
+  input: { target: string; sync?: boolean }
+): Promise<{ scan_id: string; status: string }> {
+  const res = await fetch(`${API_URL}/api/v1/vulnerability/scan`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({
+      target: input.target,
+      sync: input.sync ?? false,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to start vulnerability scan"));
+  }
+  return res.json();
+}
+
+export async function getVulnerabilityScan(
+  token: string,
+  scanId: string
+): Promise<VulnScanStatus> {
+  const res = await fetch(`${API_URL}/api/v1/vulnerability/scan/${scanId}`, {
+    method: "GET",
+    headers: authHeaders(token),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load vulnerability scan"));
+  }
+  return res.json();
+}
+
+export async function getVulnerabilityScanResults(
+  token: string,
+  scanId: string
+): Promise<VulnScanResults> {
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/scan/${scanId}/results`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load vulnerability results"));
+  }
+  return res.json();
+}
+
+export async function pollVulnerabilityScan(
+  token: string,
+  scanId: string,
+  onUpdate?: (job: VulnScanStatus) => void,
+  maxAttempts = 120
+): Promise<VulnScanStatus> {
+  const terminal = new Set(["completed", "failed", "cancelled", "partial"]);
+  let current = await getVulnerabilityScan(token, scanId);
+  onUpdate?.(current);
+  for (let i = 0; i < maxAttempts && !terminal.has(current.status); i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    current = await getVulnerabilityScan(token, scanId);
+    onUpdate?.(current);
+  }
+  return current;
+}
+
+export async function downloadVulnerabilityExport(
+  token: string,
+  scanId: string,
+  format: "csv" | "pdf"
+): Promise<void> {
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/scan/${scanId}/export?format=${format}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: format === "pdf" ? "application/pdf" : "text/csv",
+      },
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, `Failed to export ${format.toUpperCase()}`));
+  }
+  const blob = await res.blob();
+  const cd = res.headers.get("Content-Disposition") || "";
+  const match = /filename="?([^"]+)"?/i.exec(cd);
+  const filename = match?.[1] || `vuln-findings-${scanId}.${format}`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function listVulnerabilityFindings(
+  token: string,
+  opts?: {
+    scan_id?: string;
+    severity?: string;
+    scanner?: string;
+    limit?: number;
+    offset?: number;
+  }
+): Promise<{ items: VulnFinding[]; total: number; limit: number; offset: number }> {
+  const params = new URLSearchParams();
+  if (opts?.scan_id) params.set("scan_id", opts.scan_id);
+  if (opts?.severity) params.set("severity", opts.severity);
+  if (opts?.scanner) params.set("scanner", opts.scanner);
+  params.set("limit", String(opts?.limit ?? 50));
+  params.set("offset", String(opts?.offset ?? 0));
+  const res = await fetch(`${API_URL}/api/v1/vulnerability/findings?${params}`, {
+    method: "GET",
+    headers: authHeaders(token),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load findings"));
+  }
+  return res.json();
 }
 
 export { API_URL };

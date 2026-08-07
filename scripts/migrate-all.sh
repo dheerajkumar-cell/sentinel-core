@@ -16,6 +16,7 @@ SERVICES=(
   asset-classification
   infrastructure-discovery
   web-enumeration
+  vulnerability-intelligence
 )
 
 echo "==> Migrating Sentinel Core services"

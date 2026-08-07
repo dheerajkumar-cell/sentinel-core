@@ -77,6 +77,12 @@ ROUTE_TABLE: list[dict[str, str]] = [
         "env": "web_enum_service_url",
         "description": "Web Enumeration Engine (live HTTP probe + path discovery)",
     },
+    {
+        "name": "vulnerability",
+        "prefix": "/api/v1/vulnerability",
+        "env": "vulnerability_service_url",
+        "description": "Vulnerability Intelligence Engine (Nuclei/Nikto/testssl/Nmap NSE)",
+    },
 ]
 
 
@@ -93,6 +99,7 @@ def build_route_table(settings: Settings) -> list[UpstreamRoute]:
         "classification_service_url": settings.classification_service_url,
         "infrastructure_service_url": settings.infrastructure_service_url,
         "web_enum_service_url": settings.web_enum_service_url,
+        "vulnerability_service_url": settings.vulnerability_service_url,
     }
     routes: list[UpstreamRoute] = []
     for entry in ROUTE_TABLE:

@@ -1,0 +1,45 @@
+---
+description: Clean Architecture conventions for FastAPI microservices
+globs: services/**/*.py,packages/**/*.py
+alwaysApply: false
+---
+
+# Python services
+
+## Layering (keep boundaries)
+
+```
+app/
+  domain/          # entities, repository interfaces — no FastAPI/SQLAlchemy
+  application/     # use_cases, services — orchestrate domain
+  infrastructure/  # persistence, adapters, workers, plugins
+  presentation/    # api/, schemas/, dependencies/
+  core/            # service-local config
+  main.py          # create_app + lifespan
+```
+
+## Shared library
+
+- Bootstrap with `sentinel_common.fastapi_app.create_app`
+- Use `get_settings`, `init_db` / `dispose_db`, Redis helpers, `get_logger` (structlog)
+- JWT/RBAC via `sentinel_common.auth` — roles: `super_admin`, `admin`, `analyst`, `viewer`, `auditor`
+- Events on exchange `sentinel.events` with routing keys from `sentinel_common.messaging`
+
+## Patterns
+
+- Prefer `from __future__ import annotations`
+- API routes under `presentation/api/v1/` (or `presentation/api/` for auth)
+- Schema ownership: one Postgres schema per service (`auth`, `orchestrator`, `dashboard`, …)
+- Schema/table changes need Alembic migrations in that service
+- Health: `/health/live`, `/health/ready` · metrics: `/metrics`
+- Gateway proxies; services validate JWT themselves
+
+```python
+# ✅ GOOD — domain stays pure
+class ScanRepository(Protocol):
+    async def get(self, scan_id: UUID) -> ScanJob | None: ...
+
+# ❌ BAD — domain importing FastAPI / ORM models
+from fastapi import Depends
+from app.infrastructure.persistence.models import ScanModel
+```

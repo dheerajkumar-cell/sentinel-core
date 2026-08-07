@@ -1,0 +1,13 @@
+---
+description: Docker Compose, migrations, and deploy conventions
+globs: docker-compose.yml,Makefile,scripts/**/*,infrastructure/**/*
+alwaysApply: false
+---
+
+# Infra & ops
+
+- Local stack: `docker compose` via `make bootstrap` / `./scripts/bootstrap.sh` (build → migrate → seed)
+- Migrations: `scripts/migrate-all.sh` runs each service's Alembic; schemas created by `scripts/init-db.sql`
+- New service wiring must update: `docker-compose.yml`, gateway routes, `scripts/migrate-all.sh` if DB-backed, and `infrastructure/k8s/services/` (+ Helm if applicable)
+- Keep Compose env aligned with `.env.example`; use placeholders for production secrets in k8s/Helm
+- Do not add real scanner sidecars or notification providers unless explicitly requested

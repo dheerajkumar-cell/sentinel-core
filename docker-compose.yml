@@ -34,6 +34,8 @@ x-shared-env: &shared-env
   INFRASTRUCTURE_DISCOVERY_URL: http://infrastructure-discovery:8009
   WEB_ENUM_SERVICE_URL: http://web-enumeration:8010
   WEB_ENUMERATION_URL: http://web-enumeration:8010
+  VULNERABILITY_SERVICE_URL: http://vulnerability-intelligence:8011
+  VULNERABILITY_INTELLIGENCE_URL: http://vulnerability-intelligence:8011
 
 
 services:
@@ -376,6 +378,39 @@ services:
       retries: 10
       start_period: 25s
 
+  vulnerability-intelligence:
+    build:
+      context: .
+      dockerfile: services/vulnerability-intelligence/Dockerfile
+    environment:
+      <<: *shared-env
+      SERVICE_NAME: vulnerability-intelligence
+      SERVICE_PORT: "8011"
+      VI_WORKER_CONCURRENCY: "2"
+      VI_ASSET_CONCURRENCY: "4"
+      VI_PER_TARGET_PLUGIN_CONCURRENCY: "1"
+      VI_PLUGIN_TIMEOUT_SECONDS: "60"
+      VI_PLUGIN_RETRIES: "1"
+      VI_RETRY_BASE_SECONDS: "1.0"
+      VI_CIRCUIT_BREAKER_THRESHOLD: "3"
+      VI_TITLE_SIMILARITY_THRESHOLD: "0.85"
+      VI_RAW_BLOB_DIR: /var/sentinel/vuln-raw
+    ports:
+      - "8011:8011"
+    volumes:
+      - vuln_raw_data:/var/sentinel/vuln-raw
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8011/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
   api-gateway:
     build:
       context: .
@@ -394,6 +429,7 @@ services:
       CLASSIFICATION_SERVICE_URL: http://asset-classification:8008
       INFRASTRUCTURE_SERVICE_URL: http://infrastructure-discovery:8009
       WEB_ENUM_SERVICE_URL: http://web-enumeration:8010
+      VULNERABILITY_SERVICE_URL: http://vulnerability-intelligence:8011
     ports:
       - "8000:8000"
     depends_on:
@@ -416,6 +452,8 @@ services:
       infrastructure-discovery:
         condition: service_healthy
       web-enumeration:
+        condition: service_healthy
+      vulnerability-intelligence:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health/live || exit 1"]
@@ -441,3 +479,4 @@ services:
 volumes:
   postgres_data:
   infra_screenshots:
+  vuln_raw_data:

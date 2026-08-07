@@ -50,6 +50,8 @@ PERMISSIONS: frozenset[str] = frozenset(
         "infrastructure:write",
         "webenum:read",
         "webenum:write",
+        "vulnerability:read",
+        "vulnerability:write",
     }
 )
 
@@ -67,6 +69,7 @@ PERMISSION_GROUPS: dict[str, frozenset[str]] = {
     "classification:*": frozenset(p for p in PERMISSIONS if p.startswith("classification:")),
     "infrastructure:*": frozenset(p for p in PERMISSIONS if p.startswith("infrastructure:")),
     "webenum:*": frozenset(p for p in PERMISSIONS if p.startswith("webenum:")),
+    "vulnerability:*": frozenset(p for p in PERMISSIONS if p.startswith("vulnerability:")),
     "reports:export": frozenset({"reports:export"}),
 }
 
@@ -111,6 +114,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "infrastructure:write",
             "webenum:read",
             "webenum:write",
+            "vulnerability:read",
+            "vulnerability:write",
         }
     ),
     Role.ANALYST: frozenset(
@@ -137,6 +142,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "infrastructure:write",
             "webenum:read",
             "webenum:write",
+            "vulnerability:read",
+            "vulnerability:write",
         }
     ),
     Role.VIEWER: frozenset(
@@ -152,6 +159,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "classification:read",
             "infrastructure:read",
             "webenum:read",
+            "vulnerability:read",
         }
     ),
     Role.AUDITOR: frozenset(
@@ -169,6 +177,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             "classification:read",
             "infrastructure:read",
             "webenum:read",
+            "vulnerability:read",
         }
     ),
 }

@@ -9,7 +9,7 @@ Sentinel Core is an enterprise security research platform composed of FastAPI mi
 | 1 | Discovery | scan-orchestrator (contract) | Deferred — asset/host discovery scanners not implemented |
 | 2 | Validation | scan-orchestrator (contract) | Deferred — reachability/auth validation workers not implemented |
 | 3 | Enumeration | scan-orchestrator (contract) | Deferred — service/tech enumeration not implemented |
-| 4 | Vulnerability | scan-orchestrator (contract) | Deferred — vuln scanners not implemented |
+| 4 | Vulnerability | vulnerability-intelligence | Implemented — Nuclei/Nikto/testssl/Nmap NSE; scan-orchestrator stage enum remains a contract stub |
 | 5 | Intelligence | scan-orchestrator (contract) | Deferred — enrichment / correlation not implemented |
 | 6 | Notify & report | notification-service + dashboard | Partial — stub delivery + dashboard overview |
 

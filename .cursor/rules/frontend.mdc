@@ -1,0 +1,23 @@
+---
+description: Next.js frontend conventions for the Sentinel control plane
+globs: frontend/**/*.{ts,tsx,css}
+alwaysApply: false
+---
+
+# Frontend
+
+- Next.js App Router under `frontend/src/app/`
+- Pages: `/` (login), `/dashboard`, `/discovery`, `/intelligence`, `/scans`
+- API client and types live in `frontend/src/lib/api.ts` — call the **gateway** (`NEXT_PUBLIC_API_URL`, default `http://localhost:8000`), never service ports directly
+- Auth token key: `sentinel_access_token`
+- Shared chrome in `src/components/` (e.g. `AppHeader`); global styles in `src/styles/globals.css`
+- Match existing UI patterns; do not introduce a new design system or card-heavy layouts unless asked
+- Prefer typed fetch helpers already in `api.ts` over ad-hoc `fetch` calls
+
+```typescript
+// ✅ GOOD
+import { apiGetOverview } from "@/lib/api";
+
+// ❌ BAD — bypassing gateway
+fetch("http://localhost:8003/api/v1/overview");
+```

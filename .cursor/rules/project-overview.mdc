@@ -1,0 +1,32 @@
+---
+description: Sentinel Core architecture, layout, and hard product constraints
+alwaysApply: true
+---
+
+# Sentinel Core
+
+Enterprise security research platform: FastAPI microservices + Next.js UI + Postgres (multi-schema) + Redis + RabbitMQ.
+
+## Layout
+
+- `services/` — microservices (api-gateway, auth, orchestrator, dashboard, scheduler, notifications, discovery/intel/classification)
+- `packages/sentinel_common/` — shared auth, DB, Redis, messaging, FastAPI factory, metrics
+- `frontend/` — Next.js control plane (`src/app`, `src/lib`, `src/components`)
+- `docs/` — architecture, DB schema, OpenAPI contracts
+- `infrastructure/` — k8s manifests + Helm chart
+- `scripts/` — bootstrap, migrate-all, init-db
+
+## Hard constraints
+
+- **Scanner execution is deferred** — orchestrator stages are contracts/stubs; do not implement real vuln/discovery scanner pipelines unless asked
+- Notification delivery is stub (`delivery=stub`); do not wire real Slack/email/SIEM unless asked
+- Prefer extending existing services over inventing new top-level packages
+- Secrets live in `.env` / Compose / K8s Secrets — never commit real credentials
+
+## Ports (local)
+
+Gateway `8000` · Auth `8001` · Orchestrator `8002` · Dashboard `8003` · Scheduler `8004` · Notify `8005` · Target intel `8006` · Frontend `3000`
+
+## Docs first
+
+Before changing APIs or schemas, check `docs/architecture.md`, `docs/database-schema.md`, and `docs/api-contracts/`.
