@@ -890,12 +890,23 @@ export type VulnIntelligenceResult = {
   next_actions?: string[];
 };
 
+export type VulnCsvStats = {
+  rows_read: number;
+  rows_skipped: number;
+  assets_found: number;
+};
+
+export type VulnScanSource = "target" | "csv";
+
 export type VulnScanStatus = {
   scan_id: string;
   status: string;
   progress: number;
   target?: string | null;
   target_kind?: string | null;
+  source?: VulnScanSource;
+  csv_stats?: VulnCsvStats | null;
+  assets_scanned?: number;
   start_time?: string | null;
   end_time?: string | null;
   duration_seconds?: number | null;
@@ -906,6 +917,32 @@ export type VulnScanStatus = {
   scanner_execution_times?: Record<string, number>;
   error_message?: string | null;
   result?: VulnIntelligenceResult | null;
+};
+
+export type VulnScanAccepted = {
+  scan_id: string;
+  status: string;
+  source?: VulnScanSource;
+  csv_stats?: VulnCsvStats | null;
+};
+
+export type VulnScanAssetPort = {
+  port: number;
+  protocol?: string | null;
+  state?: string | null;
+  service?: string | null;
+  tls?: boolean | null;
+};
+
+export type VulnScanAsset = {
+  asset_id: string;
+  hostname?: string | null;
+  ip_addresses: string[];
+  ports: VulnScanAssetPort[];
+  technologies: string[];
+  http_url?: string | null;
+  planned_scanners: string[];
+  plan_reasons: Record<string, string[]>;
 };
 
 export type VulnScanResults = {
@@ -934,7 +971,7 @@ export type VulnScanResults = {
 export async function startVulnerabilityScan(
   token: string,
   input: { target: string; sync?: boolean }
-): Promise<{ scan_id: string; status: string }> {
+): Promise<VulnScanAccepted> {
   const res = await fetch(`${API_URL}/api/v1/vulnerability/scan`, {
     method: "POST",
     headers: authHeaders(token),
@@ -945,6 +982,50 @@ export async function startVulnerabilityScan(
   });
   if (!res.ok) {
     throw new Error(await parseError(res, "Failed to start vulnerability scan"));
+  }
+  return res.json();
+}
+
+/**
+ * Bulk mode — upload an Infrastructure Discovery CSV export directly. The
+ * CSV is the source of truth: every asset it describes is scanned
+ * automatically (no target required). Mirrors the curl flow:
+ * `POST /api/v1/vulnerability/scan -F file=@forinfo.csv`.
+ */
+export async function startVulnerabilityScanCsv(
+  token: string,
+  file: File,
+  sync = false
+): Promise<VulnScanAccepted> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("sync", String(sync));
+  const res = await fetch(`${API_URL}/api/v1/vulnerability/scan`, {
+    method: "POST",
+    // Do not set Content-Type — the browser adds the multipart boundary.
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to start CSV vulnerability scan"));
+  }
+  return res.json();
+}
+
+export async function getVulnerabilityScanAssets(
+  token: string,
+  scanId: string
+): Promise<{ scan_id: string; assets: VulnScanAsset[] }> {
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/scan/${scanId}/assets`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load scan assets"));
   }
   return res.json();
 }

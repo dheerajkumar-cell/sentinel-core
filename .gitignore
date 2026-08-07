@@ -29,6 +29,7 @@ frontend/.next/
 .next/
 npm-debug.log*
 yarn-error.log*
+*.tsbuildinfo
 
 # IDE / editor
 .idea/
