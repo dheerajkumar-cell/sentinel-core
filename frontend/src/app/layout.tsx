@@ -13,7 +13,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <div className="bg-field" aria-hidden="true">
+          <div className="bg-grid" />
+          <div className="bg-orb bg-orb-a" />
+          <div className="bg-orb bg-orb-b" />
+          <div className="bg-scanline" />
+        </div>
+        {children}
+      </body>
     </html>
   );
 }

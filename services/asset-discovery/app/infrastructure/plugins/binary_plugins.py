@@ -7,7 +7,12 @@ from typing import Any
 from app.core.config import Settings
 from app.domain.entities.discovery import DiscoveryTarget, TargetKind
 from app.infrastructure.plugins.base import DiscoveryPlugin, DiscoveryResult, RawFinding
-from app.infrastructure.plugins.helpers import binary_available, clean_hostname, run_command
+from app.infrastructure.plugins.helpers import (
+    binary_available,
+    clean_hostname,
+    parse_dnsx_text_line,
+    run_command,
+)
 
 
 class _BinarySubdomainPlugin(DiscoveryPlugin):
@@ -59,7 +64,7 @@ class SubfinderPlugin(_BinarySubdomainPlugin):
     version = "1.0.0"
     binary = "subfinder"
     requires_binary = "subfinder"
-    args_template = ["-d", "{domain}", "-silent", "-all"]
+    args_template = ["-d", "{domain}", "-silent", "-all", "-disable-update-check"]
 
 
 class AmassPlugin(_BinarySubdomainPlugin):
@@ -124,20 +129,29 @@ class DnsBrutePlugin(DiscoveryPlugin):
 
         if binary_available("dnsx"):
             code, out, err = await run_command(
-                ["dnsx", "-silent", "-a", "-resp"],
+                ["dnsx", "-silent", "-a", "-resp", "-disable-update-check"],
                 timeout=self._settings.plugin_timeout_seconds,
                 input_text="\n".join(candidates),
             )
             if code == 0:
-                hosts = set()
+                hosts: dict[str, list[str]] = {}
                 for line in out.splitlines():
-                    # dnsx lines like: www.example.com [93.184.216.34]
-                    host = clean_hostname(line.split()[0] if line.split() else "")
-                    if host:
-                        hosts.add(host)
+                    parsed = parse_dnsx_text_line(line)
+                    if not parsed:
+                        continue
+                    host, ips = parsed
+                    hosts.setdefault(host, [])
+                    for ip in ips:
+                        if ip not in hosts[host]:
+                            hosts[host].append(ip)
                 result.findings = [
-                    RawFinding(hostname=h, source=self.name, evidence="dnsx")
-                    for h in sorted(hosts)
+                    RawFinding(
+                        hostname=h,
+                        source=self.name,
+                        evidence="dnsx",
+                        extra={"ips": ips} if ips else {},
+                    )
+                    for h, ips in sorted(hosts.items())
                 ]
                 result.metadata["method"] = "dnsx"
                 result.mark_done()

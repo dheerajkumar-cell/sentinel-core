@@ -53,6 +53,9 @@ class NaabuPlugin(InfraPlugin):
             ",".join(hosts),
             "-silent",
             "-json",
+            "-disable-update-check",
+            "-scan-type",
+            "connect",
             "-rate",
             str(self._settings.scan_rate_limit),
         ]

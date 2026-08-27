@@ -66,9 +66,11 @@ class ServiceInfo(FlexibleModel):
 
 class ScreenshotInfo(FlexibleModel):
     url: Optional[str] = None
+    hostname: Optional[str] = None
     path: Optional[str] = None
     content_type: Optional[str] = None
     captured_at: Optional[datetime] = None
+    status: Optional[str] = None
 
 
 class AssetInfrastructure(FlexibleModel):

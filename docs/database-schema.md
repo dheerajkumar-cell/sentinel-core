@@ -154,6 +154,58 @@ Postgres database `sentinel` with one schema per bounded context. Schemas are cr
 
 ---
 
+## vulnerability
+
+The Vulnerability Intelligence service owns normalized findings, scanner
+evidence, scan execution records, and additive AI intelligence. AI rows never
+overwrite `vulnerability.findings`.
+
+### vulnerability.ai_analyses
+
+One append-only finding analysis version. Includes `finding_id`, optional
+`scan_id`, classification/confidence, reason and evidence references,
+`finding_analysis` JSONB, provider/model metadata, prompt/schema/context
+versions, SHA-256 context fingerprint, status, sanitized failure reason, and
+timestamp. Matching valid fingerprints are reused instead of re-running the
+model.
+
+### vulnerability.ai_scan_analyses
+
+One versioned scan/environment intelligence result. Stores the existing
+`scan_job_id`, separate executive and technical summaries in `scan_summary`
+JSONB, provider/model metadata, prompt/schema/context versions, fingerprint,
+status, sanitized failure reason, and timestamp.
+
+### vulnerability.ai_security_insights
+
+Normalized insights linked to an AI scan analysis and scan job. Stores category,
+importance, summary, evidence references, confidence, recommended action,
+human-validation requirement, and timestamp.
+
+### vulnerability.analyst_feedback
+
+Append-only finding-analysis feedback linked to both the original finding and
+the exact AI analysis version.
+
+### vulnerability.ai_insight_feedback
+
+Append-only insight feedback linked to the exact insight and scan. Decisions are
+`helpful`, `not_helpful`, `incorrect`, or `requires_investigation`.
+
+### vulnerability.ai_copilot_conversations
+
+Minimal Copilot session metadata: user identity, optional scan scope, title,
+status, and timestamps. Conversations do not contain or modify scan data.
+
+### vulnerability.ai_copilot_turns
+
+Append-only grounded question/answer turns. Each row stores the validated closed
+query plan (never SQL), retrieval fingerprint, structured answer, evidence
+references, provider/model and prompt/schema/context versions, status, safe
+failure reason, cache-reuse flag, and timestamp.
+
+---
+
 ## Notes
 
 - Cross-schema FKs are avoided where services stay loosely coupled; soft UUID references are preferred.

@@ -3,9 +3,14 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
+import { VulnScanPanel } from "@/components/VulnScanPanel";
 import {
+  downloadVulnerabilityExport,
   gatherIntelligence,
+  getInfrastructureReport,
   getStoredToken,
+  getVulnerabilityScanAssets,
+  getVulnerabilityScanResults,
   listDiscoveryJobs,
   listIntelligenceJobs,
   listWebEnumJobs,
@@ -13,19 +18,26 @@ import {
   pollDiscoveryJob,
   pollInfrastructureJob,
   pollIntelligenceJob,
+  pollVulnerabilityScan,
   pollWebEnumJob,
+  scannableInfrastructureAssets,
   startAssetClassification,
   startAssetDiscovery,
   startInfrastructureScan,
+  startVulnerabilityScanFromInfrastructure,
   startWebEnum,
   type ClassificationJob,
   type ClassifiedAsset,
   type DiscoveryJob,
   type InfraAsset,
   type InfrastructureJob,
+  type InfrastructureResult,
   type IntelligenceJob,
   type ScanMode,
   type TargetKind,
+  type VulnScanAsset,
+  type VulnScanResults,
+  type VulnScanStatus,
   type WebEnumJob,
   type WebEnumResult,
 } from "@/lib/api";
@@ -43,6 +55,7 @@ type PipelineStage =
   | "intelligence"
   | "classification"
   | "infrastructure"
+  | "vulnerability"
   | "web"
   | "done"
   | "failed";
@@ -209,6 +222,11 @@ export default function DiscoveryPage() {
     useState<ClassificationJob | null>(null);
   const [infrastructureJob, setInfrastructureJob] =
     useState<InfrastructureJob | null>(null);
+  const [vulnScan, setVulnScan] = useState<VulnScanStatus | null>(null);
+  const [vulnResults, setVulnResults] = useState<VulnScanResults | null>(null);
+  const [vulnAssets, setVulnAssets] = useState<VulnScanAsset[]>([]);
+  const [vulnSkipped, setVulnSkipped] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<"csv" | "pdf" | null>(null);
   const [webJob, setWebJob] = useState<WebEnumJob | null>(null);
   const [stage, setStage] = useState<PipelineStage>("idle");
   const [filter, setFilter] = useState<AssetFilter>("all");
@@ -327,6 +345,10 @@ export default function DiscoveryPage() {
     setIntelligenceJob(null);
     setClassificationJob(null);
     setInfrastructureJob(null);
+    setVulnScan(null);
+    setVulnResults(null);
+    setVulnAssets([]);
+    setVulnSkipped(null);
     setWebJob(null);
     setSelectedInfra(null);
     setFilter("all");
@@ -439,7 +461,92 @@ export default function DiscoveryPage() {
             "Infrastructure scan failed; prior stages are still available for export."
         );
       } else {
-        setStage("done");
+        let infraResult: InfrastructureResult | Record<string, unknown> | null =
+          infraDone.result || null;
+        try {
+          const reportObj = await getInfrastructureReport(token, infraDone.id);
+          infraResult = reportObj;
+          setInfrastructureJob({ ...infraDone, result: reportObj });
+        } catch {
+          /* job.result is the fallback IIO */
+        }
+
+        const scannable = scannableInfrastructureAssets(
+          (infraResult as InfrastructureResult) || infraDone.result || null
+        );
+        if (!infraResult || scannable.length === 0) {
+          setVulnSkipped(
+            "No Live/External infrastructure assets to hand off to vulnerability scanning."
+          );
+          setStage("done");
+        } else {
+          setStage("vulnerability");
+          try {
+            const accepted = await startVulnerabilityScanFromInfrastructure(
+              token,
+              infraResult as Record<string, unknown>
+            );
+            setVulnScan({
+              scan_id: accepted.scan_id,
+              status: accepted.status,
+              progress: 0,
+              source: accepted.source,
+            });
+            try {
+              const planned = await getVulnerabilityScanAssets(
+                token,
+                accepted.scan_id
+              );
+              setVulnAssets(planned.assets);
+            } catch {
+              /* plan is best-effort while the job runs */
+            }
+            const viDone = await pollVulnerabilityScan(
+              token,
+              accepted.scan_id,
+              setVulnScan
+            );
+            setVulnScan(viDone);
+            if (viDone.status === "failed") {
+              setError(
+                viDone.error_message ||
+                  "Vulnerability scan failed; prior stages are still available for export."
+              );
+            } else {
+              try {
+                const r = await getVulnerabilityScanResults(
+                  token,
+                  accepted.scan_id
+                );
+                setVulnResults(r);
+              } catch {
+                /* status.result may still have findings */
+              }
+              if (
+                viDone.status !== "completed" &&
+                viDone.status !== "partial" &&
+                !viDone.result
+              ) {
+                setError(
+                  "Vulnerability scan is still running. Open Vuln Intel to follow progress."
+                );
+              }
+            }
+          } catch (viErr) {
+            const msg =
+              viErr instanceof Error
+                ? viErr.message
+                : "Vulnerability scan failed";
+            if (/zero scannable/i.test(msg)) {
+              setVulnSkipped(
+                "No Live/External infrastructure assets to hand off to vulnerability scanning."
+              );
+            } else {
+              setError(`${msg}; prior stages are still available for export.`);
+            }
+          }
+          setStage("done");
+        }
       }
 
       setValue("");
@@ -449,6 +556,20 @@ export default function DiscoveryPage() {
       setError(err instanceof Error ? err.message : "Scan failed");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function onExportVuln(format: "csv" | "pdf") {
+    const token = getStoredToken();
+    if (!token || !vulnScan?.scan_id) return;
+    setExporting(format);
+    setError(null);
+    try {
+      await downloadVulnerabilityExport(token, vulnScan.scan_id, format);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Export failed");
+    } finally {
+      setExporting(null);
     }
   }
 
@@ -462,6 +583,8 @@ export default function DiscoveryPage() {
         return "Classifying assets…";
       case "infrastructure":
         return "Discovering infrastructure…";
+      case "vulnerability":
+        return "Scanning vulnerabilities…";
       case "web":
         return "Running web enumeration…";
       case "done":
@@ -480,7 +603,8 @@ export default function DiscoveryPage() {
         Asset Scan
       </h1>
       <p className="muted" style={{ marginTop: "-0.5rem", marginBottom: "1.5rem" }}>
-        Choose <strong>DNS discovery</strong> (full Argus pipeline) or{" "}
+        Choose <strong>DNS discovery</strong> (Discovery → Intelligence →
+        Classification → Infrastructure → Vulnerability) or{" "}
         <strong>Web enumeration</strong> (live HTTP + paths). They are separate
         features.
       </p>
@@ -623,8 +747,24 @@ export default function DiscoveryPage() {
                 <span className="muted"> · {infrastructureJob.status}</span>
               ) : null}
             </li>
+            <li
+              className={
+                stage === "vulnerability"
+                  ? "active"
+                  : vulnScan || vulnSkipped
+                    ? "done"
+                    : ""
+              }
+            >
+              5. Vulnerability
+              {vulnScan ? (
+                <span className="muted"> · {vulnScan.status}</span>
+              ) : vulnSkipped ? (
+                <span className="muted"> · skipped</span>
+              ) : null}
+            </li>
             <li className={stage === "done" && reportReady ? "done" : ""}>
-              5. Report
+              6. Report
               {stage === "done" && reportReady ? (
                 <span className="muted"> · ready</span>
               ) : null}
@@ -702,7 +842,8 @@ export default function DiscoveryPage() {
         <div className="card" style={{ marginBottom: "1.5rem" }}>
           <h2 className="section-title">Report</h2>
           <p className="muted" style={{ marginTop: 0 }}>
-            Combined discovery + intelligence + classification + infrastructure for{" "}
+            Combined discovery + intelligence + classification + infrastructure
+            {vulnScan ? " + vulnerability" : ""} for{" "}
             <span className="mono">{report.target}</span>
           </p>
           <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
@@ -718,6 +859,23 @@ export default function DiscoveryPage() {
             </button>
           </div>
         </div>
+      ) : null}
+
+      {vulnSkipped ? (
+        <p className="muted" style={{ marginBottom: "1.5rem" }}>
+          {vulnSkipped}
+        </p>
+      ) : null}
+
+      {vulnScan ? (
+        <VulnScanPanel
+          scan={vulnScan}
+          results={vulnResults}
+          assets={vulnAssets}
+          exporting={exporting}
+          onExport={onExportVuln}
+          detailHref={`/vulnerability?scan=${encodeURIComponent(vulnScan.scan_id)}`}
+        />
       ) : null}
 
       {infraSummary ? (
@@ -1134,6 +1292,10 @@ export default function DiscoveryPage() {
                               setIntelligenceJob(match || null);
                               setClassificationJob(null);
                               setInfrastructureJob(null);
+                              setVulnScan(null);
+                              setVulnResults(null);
+                              setVulnAssets([]);
+                              setVulnSkipped(null);
                               setWebJob(null);
                               setScanMode("dns");
                               setStage("done");
@@ -1189,6 +1351,10 @@ export default function DiscoveryPage() {
                               setIntelligenceJob(null);
                               setClassificationJob(null);
                               setInfrastructureJob(null);
+                              setVulnScan(null);
+                              setVulnResults(null);
+                              setVulnAssets([]);
+                              setVulnSkipped(null);
                               setScanMode("web");
                               setStage("done");
                             }}

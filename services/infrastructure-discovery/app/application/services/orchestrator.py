@@ -14,6 +14,11 @@ from app.application.services.port_correlation import (
     http_ports_from_services,
     merge_port_candidates,
 )
+from app.application.services.technology_merge import (
+    merge_technologies,
+    technologies_from_httpx,
+    technologies_from_nmap_ports,
+)
 from app.core.config import Settings
 from app.domain.schemas.infrastructure import (
     AssetInfrastructure,
@@ -73,10 +78,13 @@ class InfrastructureOrchestrator:
         assets: list[AssetInfrastructure] = list(skipped)
         done = {"n": 0}
         total = max(len(selected), 1)
+        screenshot_seen: set[str] = set()
 
         async def _one(asset_in: dict[str, Any]) -> AssetInfrastructure:
             async with sem:
-                out = await self._scan_asset(asset_in, cidrs=cidrs)
+                out = await self._scan_asset(
+                    asset_in, cidrs=cidrs, screenshot_seen=screenshot_seen
+                )
                 done["n"] += 1
                 if on_progress:
                     maybe = on_progress(
@@ -154,7 +162,11 @@ class InfrastructureOrchestrator:
             return {}
 
     async def _scan_asset(
-        self, asset_in: dict[str, Any], *, cidrs: Optional[list[str]] = None
+        self,
+        asset_in: dict[str, Any],
+        *,
+        cidrs: Optional[list[str]] = None,
+        screenshot_seen: Optional[set[str]] = None,
     ) -> AssetInfrastructure:
         hostname = str(asset_in.get("fqdn") or asset_in.get("hostname") or "")
         ips = [str(x) for x in (asset_in.get("ip") or []) if x]
@@ -172,7 +184,7 @@ class InfrastructureOrchestrator:
             open_ports=[],
             http_ports=[],
             cidrs=list(cidrs or []),
-            settings={},
+            settings={"screenshot_seen": screenshot_seen if screenshot_seen is not None else set()},
             work_dir=self._settings.screenshot_dir,
         )
 
@@ -232,18 +244,18 @@ class InfrastructureOrchestrator:
 
         # Steps 6 + 7: WhatWeb/Wappalyzer fingerprinting and Gowitness
         # screenshots ONLY run once HTTPX has confirmed a live HTTP(S) service.
+        whatweb_techs: list[Any] = []
+        wappalyzer_techs: list[Any] = []
         if http and http.url:
             whatweb_norm = await self._run_plugin(
                 WhatWebPlugin(self._settings), ctx, plugin_meta
             )
-            for t in whatweb_norm.get("technologies") or []:
-                technologies.append(TechnologyInfo.model_validate(t))
+            whatweb_techs = list(whatweb_norm.get("technologies") or [])
 
             wappalyzer_norm = await self._run_plugin(
                 WappalyzerPlugin(), ctx, plugin_meta
             )
-            for t in wappalyzer_norm.get("technologies") or []:
-                technologies.append(TechnologyInfo.model_validate(t))
+            wappalyzer_techs = list(wappalyzer_norm.get("technologies") or [])
 
             gowitness_norm = await self._run_plugin(
                 GowitnessPlugin(self._settings), ctx, plugin_meta
@@ -256,25 +268,22 @@ class InfrastructureOrchestrator:
             plugin_meta["wappalyzer"] = {"skipped": True, "skipped_reason": skip_reason}
             plugin_meta["gowitness"] = {"skipped": True, "skipped_reason": skip_reason}
 
-        # Merge http technologies into tech list
-        if http:
-            for name in http.technologies:
-                if not any(t.name.lower() == name.lower() for t in technologies):
-                    technologies.append(
-                        TechnologyInfo(name=name, confidence=0.5, source="httpx")
-                    )
-            if http.server and not any(
-                t.name.lower() == http.server.split("/")[0].lower() for t in technologies
-            ):
-                technologies.append(
-                    TechnologyInfo(
-                        name=http.server.split("/")[0],
-                        version=http.server.split("/")[1] if "/" in http.server else None,
-                        confidence=0.55,
-                        categories=["Web Server"],
-                        source="server-header",
-                    )
-                )
+        # Merge + dedupe Nmap service hints, httpx tech, and WhatWeb/Wappalyzer.
+        # If WhatWeb fails/times out it contributes [] and httpx/nmap hints remain.
+        httpx_techs = (
+            technologies_from_httpx(
+                tech_names=http.technologies if http else None,
+                server=http.server if http else None,
+            )
+            if http
+            else []
+        )
+        technologies = merge_technologies(
+            technologies_from_nmap_ports(ports),
+            whatweb_techs,
+            wappalyzer_techs,
+            httpx_techs,
+        )
 
         services = [
             ServiceInfo(

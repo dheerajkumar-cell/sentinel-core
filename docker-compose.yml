@@ -15,7 +15,10 @@ x-shared-env: &shared-env
   JWT_ACCESS_TOKEN_EXPIRE_MINUTES: "60"
   JWT_REFRESH_TOKEN_EXPIRE_DAYS: "7"
   LOG_LEVEL: INFO
-  CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+  CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001
+  NVD_API_KEY: ${NVD_API_KEY:-}
+  ABUSEIPDB_API_KEY: ${ABUSEIPDB_API_KEY:-}
+  VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
   AUTH_SERVICE_URL: http://auth-service:8001
   SCAN_SERVICE_URL: http://scan-orchestrator:8002
   SCAN_ORCHESTRATOR_URL: http://scan-orchestrator:8002
@@ -322,6 +325,11 @@ services:
       ID_INCLUDE_INTERNAL: "false"
       ID_INCLUDE_DEAD: "false"
       ID_SCREENSHOT_DIR: /app/data/screenshots
+      ID_GOWITNESS_TIMEOUT_SECONDS: "15"
+      ID_GOWITNESS_THREADS: "1"
+      ID_GOWITNESS_DELAY_SECONDS: "1"
+      ID_GOWITNESS_WINDOW_X: "1280"
+      ID_GOWITNESS_WINDOW_Y: "720"
     ports:
       - "8009:8009"
     volumes:
@@ -387,6 +395,8 @@ services:
       SERVICE_NAME: vulnerability-intelligence
       SERVICE_PORT: "8011"
       VI_WORKER_CONCURRENCY: "2"
+      VI_WORKER_HEARTBEAT_SECONDS: ${VI_WORKER_HEARTBEAT_SECONDS:-15}
+      VI_WORKER_STALE_SECONDS: ${VI_WORKER_STALE_SECONDS:-120}
       VI_ASSET_CONCURRENCY: "4"
       VI_PER_TARGET_PLUGIN_CONCURRENCY: "1"
       VI_PLUGIN_TIMEOUT_SECONDS: "60"
@@ -396,7 +406,23 @@ services:
       VI_TITLE_SIMILARITY_THRESHOLD: "0.85"
       VI_RAW_BLOB_DIR: /var/sentinel/vuln-raw
       VI_CSV_IMPORT_DIR: /var/sentinel/vuln-raw/csv-imports
-      VI_CSV_MAX_BYTES: "10485760"
+      VI_CSV_MAX_BYTES: ${VI_CSV_MAX_BYTES:-10485760}
+      VI_MAX_ASSETS_PER_SCAN: ${VI_MAX_ASSETS_PER_SCAN:-200}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_PROVIDER: ${AI_PROVIDER:-local}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_BASE_URL: ${AI_BASE_URL:-http://host.docker.internal:11434}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-240}
+      AI_CONCURRENCY: ${AI_CONCURRENCY:-1}
+      AI_PROMPT_SCHEMA_VERSION: ${AI_PROMPT_SCHEMA_VERSION:-3.1.0}
+      AI_SCHEMA_VERSION: ${AI_SCHEMA_VERSION:-3.0.0}
+      AI_CONTEXT_VERSION: ${AI_CONTEXT_VERSION:-2.1.0}
+      COPILOT_ENABLED: ${COPILOT_ENABLED:-true}
+      COPILOT_PROMPT_VERSION: ${COPILOT_PROMPT_VERSION:-1.1.0}
+      COPILOT_SCHEMA_VERSION: ${COPILOT_SCHEMA_VERSION:-1.0.0}
+      COPILOT_CONTEXT_VERSION: ${COPILOT_CONTEXT_VERSION:-1.1.0}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8011:8011"
     volumes:

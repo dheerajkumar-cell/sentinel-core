@@ -12,7 +12,9 @@ build/
 
 # Virtual environments
 .venv/
+.venv-e2e/
 venv/
+docs/.pipeline_e2e_report.json
 ENV/
 env/
 

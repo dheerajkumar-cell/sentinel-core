@@ -61,9 +61,12 @@ def create_app(
     app.state.settings = cfg
     app.state.service_name = service_name
 
+    # Next.js `next dev` hops to 3001+ when 3000 is taken (e.g. Compose frontend).
+    localhost_origin = r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origins,
+        allow_origin_regex=localhost_origin if cfg.is_development else None,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

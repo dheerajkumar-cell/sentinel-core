@@ -47,9 +47,9 @@ exposed — only normalized objects.
 | Naabu | TCP port discovery (validates/extends Masscan) | binary optional |
 | Nmap | Deep service/version/OS detection | binary optional; ports from correlated Masscan+Naabu list only |
 | httpx | HTTP probing | binary preferred; Python fallback |
-| WhatWeb | Technology fingerprinting | binary optional; header heuristics fallback |
+| WhatWeb | Technology fingerprinting | **v0.6.4** baked in; HTTP(S) URLs from httpx only; heuristic fallback if binary missing |
 | Wappalyzer | Future plugin | skipped stub |
-| gowitness | Screenshots | binary optional |
+| gowitness | Screenshots | **v3.1.1** baked in; Chromium; HTTP(S) URLs from httpx only; files under `ID_SCREENSHOT_DIR` |
 
 ## Port object
 

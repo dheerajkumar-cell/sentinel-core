@@ -707,6 +707,34 @@ export async function pollInfrastructureJob(
   return current;
 }
 
+export async function getInfrastructureReport(
+  token: string,
+  jobId: string
+): Promise<InfrastructureResult> {
+  const res = await fetch(
+    `${API_URL}/api/v1/infrastructure/jobs/${jobId}/report`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load infrastructure report"));
+  }
+  return res.json();
+}
+
+export function scannableInfrastructureAssets(
+  result?: InfrastructureResult | null
+): InfraAsset[] {
+  return (result?.assets || []).filter(
+    (a) =>
+      !a.skipped &&
+      (Boolean(a.hostname?.trim()) || Boolean((a.ip || []).length))
+  );
+}
+
 
 export type ScanMode = "dns" | "web";
 
@@ -824,9 +852,124 @@ export async function pollWebEnumJob(
 
 export type VulnSeverity = "critical" | "high" | "medium" | "low" | "info";
 
+export type FindingEnrichment = {
+  enriched?: boolean;
+  sources?: string[];
+  provenance?: Array<{ field: string; source: string; confidence: number }>;
+  cves?: string[];
+  cwes?: string[];
+  cvss_version?: string | null;
+  cvss_vector?: string | null;
+  affected_product?: string | null;
+  affected_version?: string | null;
+};
+
+export type ThreatIntelProvenance = {
+  provider?: string;
+  fetched_at?: string;
+  identifier?: string;
+};
+
+export type NvdThreatIntel = {
+  cvss?: number | null;
+  cvss_version?: string | null;
+  cvss_vector?: string | null;
+  severity?: string | null;
+  published?: string | null;
+  description?: string | null;
+  references?: string[];
+  provenance?: ThreatIntelProvenance;
+};
+
+export type CisaKevThreatIntel = {
+  known_exploited?: boolean | null;
+  date_added?: string | null;
+  ransomware_use?: string | null;
+  provenance?: ThreatIntelProvenance | null;
+};
+
+export type EpssThreatIntel = {
+  probability?: number | null;
+  percentile?: number | null;
+  provenance?: ThreatIntelProvenance;
+};
+
+export type MitreTechnique = {
+  id?: string;
+  name?: string | null;
+  url?: string | null;
+  mapped_from?: string | null;
+  provenance?: ThreatIntelProvenance;
+};
+
+export type AbuseIpdbIntel = {
+  abuse_confidence_score?: number | null;
+  total_reports?: number | null;
+  country_code?: string | null;
+  isp?: string | null;
+  usage_type?: string | null;
+  provenance?: ThreatIntelProvenance;
+};
+
+export type VirusTotalIntel = {
+  malicious?: number | null;
+  suspicious?: number | null;
+  harmless?: number | null;
+  undetected?: number | null;
+  reputation?: number | null;
+  provenance?: ThreatIntelProvenance;
+};
+
+export type FindingThreatIntelligence = {
+  cve?: string | null;
+  nvd?: NvdThreatIntel | null;
+  cisa_kev?: CisaKevThreatIntel | null;
+  epss?: EpssThreatIntel | null;
+  mitre_attack?: { techniques?: MitreTechnique[] };
+  reputation?: {
+    abuseipdb?: AbuseIpdbIntel | null;
+    virustotal?: VirusTotalIntel | null;
+  };
+  sources?: string[];
+  fetched_at?: string | null;
+  confidence?: number | null;
+  unavailable_sources?: string[];
+  status?: "attached" | "partial" | "unavailable" | "skipped" | string;
+};
+
+export type RiskPriority =
+  | "critical"
+  | "high"
+  | "medium"
+  | "low"
+  | "informational";
+
+export type RiskBreakdown = {
+  severity_contribution?: number | null;
+  epss_contribution?: number | null;
+  kev_contribution?: number | null;
+  exposure_contribution?: number | null;
+  asset_criticality_contribution?: number | null;
+  evidence_confidence_adjustment?: number | null;
+  factors_used?: string[];
+  factors_missing?: string[];
+  notes?: string[];
+};
+
+export type FindingRisk = {
+  risk_score?: number | null;
+  priority?: RiskPriority | string | null;
+  score_breakdown?: RiskBreakdown | null;
+  scoring_version?: string | null;
+  confidence?: number | null;
+  status?: "scored" | "unavailable" | string | null;
+};
+
 export type VulnFinding = {
   finding_id: string;
+  scan_id?: string | null;
   asset_id: string;
+  asset?: string | null;
   scanner: string;
   category: string;
   title: string;
@@ -851,6 +994,9 @@ export type VulnFinding = {
     timestamp: string;
     raw_output_location: string;
   }>;
+  enrichment?: FindingEnrichment | null;
+  threat_intelligence?: FindingThreatIntelligence | null;
+  risk?: FindingRisk | null;
 };
 
 export type VulnCoverage = {
@@ -896,7 +1042,7 @@ export type VulnCsvStats = {
   assets_found: number;
 };
 
-export type VulnScanSource = "target" | "csv";
+export type VulnScanSource = "target" | "csv" | "infrastructure";
 
 export type VulnScanStatus = {
   scan_id: string;
@@ -907,6 +1053,7 @@ export type VulnScanStatus = {
   source?: VulnScanSource;
   csv_stats?: VulnCsvStats | null;
   assets_scanned?: number;
+  assets_total?: number;
   start_time?: string | null;
   end_time?: string | null;
   duration_seconds?: number | null;
@@ -917,6 +1064,8 @@ export type VulnScanStatus = {
   scanner_execution_times?: Record<string, number>;
   error_message?: string | null;
   result?: VulnIntelligenceResult | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 };
 
 export type VulnScanAccepted = {
@@ -1012,6 +1161,31 @@ export async function startVulnerabilityScanCsv(
   return res.json();
 }
 
+/**
+ * Pipeline mode — POST the Infrastructure Discovery JSON report
+ * (`GET /api/v1/infrastructure/jobs/{id}/report`) as `infrastructure_result`.
+ */
+export async function startVulnerabilityScanFromInfrastructure(
+  token: string,
+  infrastructureResult: Record<string, unknown>,
+  sync = false
+): Promise<VulnScanAccepted> {
+  const res = await fetch(`${API_URL}/api/v1/vulnerability/scan`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({
+      infrastructure_result: infrastructureResult,
+      sync,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(
+      await parseError(res, "Failed to start infrastructure vulnerability scan")
+    );
+  }
+  return res.json();
+}
+
 export async function getVulnerabilityScanAssets(
   token: string,
   scanId: string
@@ -1045,6 +1219,28 @@ export async function getVulnerabilityScan(
   return res.json();
 }
 
+export async function listVulnerabilityScans(
+  token: string,
+  opts?: { status?: string; limit?: number; offset?: number }
+): Promise<{ items: VulnScanStatus[]; total: number; limit: number; offset: number }> {
+  const params = new URLSearchParams();
+  if (opts?.status) params.set("status", opts.status);
+  params.set("limit", String(opts?.limit ?? 50));
+  params.set("offset", String(opts?.offset ?? 0));
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/scans?${params}`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load vulnerability scans"));
+  }
+  return res.json();
+}
+
 export async function getVulnerabilityScanResults(
   token: string,
   scanId: string
@@ -1066,16 +1262,22 @@ export async function getVulnerabilityScanResults(
 export async function pollVulnerabilityScan(
   token: string,
   scanId: string,
-  onUpdate?: (job: VulnScanStatus) => void,
-  maxAttempts = 120
+  onUpdate?: (job: VulnScanStatus) => void
 ): Promise<VulnScanStatus> {
   const terminal = new Set(["completed", "failed", "cancelled", "partial"]);
   let current = await getVulnerabilityScan(token, scanId);
+  let consecutiveFailures = 0;
   onUpdate?.(current);
-  for (let i = 0; i < maxAttempts && !terminal.has(current.status); i++) {
+  while (!terminal.has(current.status)) {
     await new Promise((r) => setTimeout(r, 2000));
-    current = await getVulnerabilityScan(token, scanId);
-    onUpdate?.(current);
+    try {
+      current = await getVulnerabilityScan(token, scanId);
+      consecutiveFailures = 0;
+      onUpdate?.(current);
+    } catch (error) {
+      consecutiveFailures += 1;
+      if (consecutiveFailures >= 5) throw error;
+    }
   }
   return current;
 }
@@ -1136,6 +1338,484 @@ export async function listVulnerabilityFindings(
   });
   if (!res.ok) {
     throw new Error(await parseError(res, "Failed to load findings"));
+  }
+  return res.json();
+}
+
+export type AiClassification =
+  | "likely_valid"
+  | "needs_review"
+  | "likely_false_positive";
+
+export type AiAnalysisStatus =
+  | "available"
+  | "partial"
+  | "completed"
+  | "unavailable";
+
+export type AiDetailedAssessment = {
+  executive_summary: string;
+  evidence_analysis: Array<{
+    evidence_id: string;
+    impact: "supports" | "weakens" | "context";
+    interpretation: string;
+  }>;
+  risk_interpretation: string;
+  uncertainties: string[];
+  analyst_next_steps: string[];
+  remediation_guidance: string[];
+};
+
+export type AiFindingAnalysisContent = {
+  status: "available" | "partial" | "unavailable";
+  summary: string;
+  classification: AiClassification;
+  confidence: number;
+  reason_codes: string[];
+  evidence_analysis: {
+    supporting_signals: Array<{
+      summary: string;
+      evidence_references: string[];
+    }>;
+    missing_or_weak_signals: Array<{
+      summary: string;
+      evidence_references: string[];
+    }>;
+  };
+  environment_context: string;
+  risk_explanation: {
+    summary: string;
+    factors: Array<{
+      factor: string;
+      explanation: string;
+      evidence_references: string[];
+    }>;
+  };
+  verification_steps: string[];
+  potential_impact: {
+    assessment: string;
+    certainty: "confirmed" | "supported" | "possible" | "requires_validation";
+  };
+  remediation: {
+    summary: string;
+    steps: string[];
+    evidence_based: boolean;
+  };
+  supporting_evidence: string[];
+  requires_human_review: boolean;
+};
+
+export type AiAnalysis = {
+  analysis_id: string;
+  finding_id: string;
+  classification?: AiClassification | null;
+  confidence?: number | null;
+  reason_codes: string[];
+  explanation?: string | null;
+  supporting_evidence: string[];
+  requires_human_review: boolean;
+  detailed_assessment?: AiDetailedAssessment | null;
+  finding_analysis?: AiFindingAnalysisContent | null;
+  scan_id?: string | null;
+  analysis_type: string;
+  schema_version: string;
+  context_version: string;
+  context_fingerprint?: string | null;
+  provider: string;
+  model: string;
+  model_version?: string | null;
+  prompt_schema_version: string;
+  created_at: string;
+  status: AiAnalysisStatus;
+  failure_reason?: string | null;
+  reused?: boolean;
+};
+
+export type AnalystDecision =
+  | "confirm_valid"
+  | "mark_false_positive"
+  | "needs_review";
+
+export type AnalystFeedback = {
+  feedback_id: string;
+  finding_id: string;
+  analysis_id: string;
+  analyst_decision: AnalystDecision;
+  comment?: string | null;
+  analyst_id?: string | null;
+  created_at: string;
+};
+
+export type AiAnalysisOverview = {
+  total_analyzed: number;
+  likely_valid: number;
+  needs_review: number;
+  likely_false_positive: number;
+  unavailable: number;
+  average_confidence: number;
+  high_importance_insights: number;
+  requires_validation: number;
+};
+
+export type AiInsightCategory =
+  | "risk_concentration"
+  | "attack_surface"
+  | "technology"
+  | "vulnerability_cluster"
+  | "prioritization"
+  | "remediation_opportunity"
+  | "anomaly";
+
+export type AiInsightImportance =
+  | "critical"
+  | "high"
+  | "medium"
+  | "low"
+  | "informational";
+
+export type AiSecurityInsight = {
+  insight_id: string;
+  scan_analysis_id: string;
+  scan_id: string;
+  title: string;
+  category: AiInsightCategory;
+  importance: AiInsightImportance;
+  summary: string;
+  supporting_evidence: string[];
+  confidence: number;
+  recommended_action: string;
+  requires_validation: boolean;
+  created_at: string;
+};
+
+export type AiInsightFeedbackDecision =
+  | "helpful"
+  | "not_helpful"
+  | "incorrect"
+  | "requires_investigation";
+
+export type AiInsightFeedback = {
+  feedback_id: string;
+  insight_id: string;
+  scan_id: string;
+  analyst_decision: AiInsightFeedbackDecision;
+  comment?: string | null;
+  analyst_id?: string | null;
+  created_at: string;
+};
+
+export type AiScanAnalysis = {
+  analysis_id: string;
+  scan_id: string;
+  scan_summary?: {
+    overall_assessment: string;
+    executive_summary: string;
+    technical_summary: string;
+    key_risk_areas: string[];
+    priority_actions: string[];
+    supporting_evidence: string[];
+  } | null;
+  provider: string;
+  model: string;
+  model_version?: string | null;
+  prompt_version: string;
+  schema_version: string;
+  context_version: string;
+  context_fingerprint: string;
+  status: AiAnalysisStatus;
+  failure_reason?: string | null;
+  created_at: string;
+  insights: AiSecurityInsight[];
+  reused?: boolean;
+};
+
+export type CopilotIntent =
+  | "highest_risk_assets"
+  | "finding_explanation"
+  | "vulnerability_search"
+  | "kev_assets"
+  | "high_epss_vulnerabilities"
+  | "remediation_priority"
+  | "scan_comparison"
+  | "general_security_summary";
+
+export type CopilotEvidence = {
+  evidence_id: string;
+  evidence_type: "finding" | "asset" | "scan" | "insight" | "aggregate";
+  title: string;
+  facts: Record<string, unknown>;
+  finding_id?: string | null;
+  asset_id?: string | null;
+  scan_id?: string | null;
+  insight_id?: string | null;
+  timestamp?: string | null;
+};
+
+export type CopilotAnswer = {
+  answer: string;
+  answer_type: "summary" | "list" | "explanation" | "comparison";
+  key_points: string[];
+  evidence_references: string[];
+  confidence: number;
+  limitations: string[];
+  requires_validation: boolean;
+};
+
+export type CopilotTurn = {
+  turn_id: string;
+  conversation_id: string;
+  sequence: number;
+  user_question: string;
+  plan: {
+    intent: CopilotIntent;
+    filters: Record<string, unknown>;
+  };
+  retrieval_fingerprint: string;
+  answer: CopilotAnswer;
+  evidence_references: string[];
+  provider: string;
+  model: string;
+  model_version?: string | null;
+  prompt_version: string;
+  schema_version: string;
+  context_version: string;
+  status: "available" | "partial" | "unavailable";
+  failure_reason?: string | null;
+  reused?: boolean;
+  created_at: string;
+};
+
+export type CopilotQueryResult = {
+  conversation: {
+    conversation_id: string;
+    created_by?: string | null;
+    scope_scan_id?: string | null;
+    title?: string | null;
+    status: "active" | "closed";
+    created_at: string;
+    updated_at: string;
+  };
+  turn: CopilotTurn;
+  evidence: CopilotEvidence[];
+};
+
+export type AiAnalysisItem = {
+  analysis: AiAnalysis;
+  finding: VulnFinding;
+};
+
+export type AiAnalysisListResponse = {
+  overview: AiAnalysisOverview;
+  items: AiAnalysisItem[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export type AiAnalysisDetailResponse = {
+  analysis: AiAnalysis;
+  finding: VulnFinding;
+  feedback: AnalystFeedback[];
+};
+
+export async function listAiAnalyses(
+  token: string,
+  opts?: {
+    classification?: string;
+    severity?: string;
+    priority?: string;
+    min_confidence?: number;
+    status?: string;
+    limit?: number;
+    offset?: number;
+  }
+): Promise<AiAnalysisListResponse> {
+  const params = new URLSearchParams();
+  if (opts?.classification) params.set("classification", opts.classification);
+  if (opts?.severity) params.set("severity", opts.severity);
+  if (opts?.priority) params.set("priority", opts.priority);
+  if (opts?.min_confidence != null) {
+    params.set("min_confidence", String(opts.min_confidence));
+  }
+  if (opts?.status) params.set("status", opts.status);
+  params.set("limit", String(opts?.limit ?? 100));
+  params.set("offset", String(opts?.offset ?? 0));
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/ai-analysis?${params}`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load AI analyses"));
+  }
+  return res.json();
+}
+
+export async function listAiInsights(
+  token: string,
+  opts?: {
+    category?: string;
+    importance?: string;
+    min_confidence?: number;
+    requires_validation?: boolean;
+    scan_id?: string;
+    limit?: number;
+    offset?: number;
+  }
+): Promise<{
+  items: AiSecurityInsight[];
+  total: number;
+  limit: number;
+  offset: number;
+}> {
+  const params = new URLSearchParams();
+  if (opts?.category) params.set("category", opts.category);
+  if (opts?.importance) params.set("importance", opts.importance);
+  if (opts?.min_confidence != null) {
+    params.set("min_confidence", String(opts.min_confidence));
+  }
+  if (opts?.requires_validation != null) {
+    params.set("requires_validation", String(opts.requires_validation));
+  }
+  if (opts?.scan_id) params.set("scan_id", opts.scan_id);
+  params.set("limit", String(opts?.limit ?? 100));
+  params.set("offset", String(opts?.offset ?? 0));
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/ai-analysis/insights?${params}`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load AI insights"));
+  }
+  return res.json();
+}
+
+export async function getAiScanAnalysis(
+  token: string,
+  scanId: string
+): Promise<AiScanAnalysis> {
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/ai-analysis/scans/${scanId}/summary`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load AI scan summary"));
+  }
+  return res.json();
+}
+
+export async function submitAiInsightFeedback(
+  token: string,
+  insightId: string,
+  input: {
+    analyst_decision: AiInsightFeedbackDecision;
+    comment?: string;
+  }
+): Promise<AiInsightFeedback> {
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/ai-analysis/insights/${insightId}/feedback`,
+    {
+      method: "POST",
+      headers: authHeaders(token),
+      body: JSON.stringify(input),
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to submit insight feedback"));
+  }
+  return res.json();
+}
+
+export async function getAiAnalysis(
+  token: string,
+  findingId: string
+): Promise<AiAnalysisDetailResponse> {
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/ai-analysis/${findingId}`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load AI analysis"));
+  }
+  return res.json();
+}
+
+export async function submitAiAnalysisFeedback(
+  token: string,
+  findingId: string,
+  input: {
+    analysis_id: string;
+    analyst_decision: AnalystDecision;
+    comment?: string;
+  }
+): Promise<AnalystFeedback> {
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/ai-analysis/${findingId}/feedback`,
+    {
+      method: "POST",
+      headers: authHeaders(token),
+      body: JSON.stringify(input),
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to submit feedback"));
+  }
+  return res.json();
+}
+
+export async function getCopilotSuggestions(
+  token: string
+): Promise<Array<{ question: string; intent_hint: CopilotIntent }>> {
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/ai-analysis/copilot/suggestions`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load Copilot suggestions"));
+  }
+  const body = await res.json();
+  return body.suggestions || [];
+}
+
+export async function querySecurityCopilot(
+  token: string,
+  input: {
+    question: string;
+    conversation_id?: string;
+    scan_id?: string;
+    baseline_scan_id?: string;
+    finding_id?: string;
+  }
+): Promise<CopilotQueryResult> {
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/ai-analysis/copilot/query`,
+    {
+      method: "POST",
+      headers: authHeaders(token),
+      body: JSON.stringify(input),
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Security Copilot query failed"));
   }
   return res.json();
 }

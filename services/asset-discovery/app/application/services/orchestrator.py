@@ -25,7 +25,7 @@ from app.domain.schemas.discovery import (
 )
 from app.infrastructure.http.client import HttpClient
 from app.infrastructure.plugins.base import DiscoveryPlugin, DiscoveryResult
-from app.infrastructure.plugins.helpers import clean_hostname, root_domain
+from app.infrastructure.plugins.helpers import clean_hostname, root_domain, unique_sorted
 from app.infrastructure.plugins.registry import build_plugins
 from app.infrastructure.validation.dns_validator import DnsValidator
 from sentinel_common.logging import get_logger
@@ -40,7 +40,7 @@ class DiscoveryOrchestrator:
         self._settings = settings
         self._http = http
         self._plugins = build_plugins(settings, http)
-        self._validator = DnsValidator()
+        self._validator = DnsValidator(timeout=settings.plugin_timeout_seconds)
 
     async def discover(
         self,
@@ -136,6 +136,9 @@ class DiscoveryOrchestrator:
                 host = clean_hostname(finding.hostname)
                 if not host:
                     continue
+                extra_ips = unique_sorted(
+                    [str(ip) for ip in (finding.extra.get("ips") or []) if ip]
+                )
                 if host not in by_host:
                     by_host[host] = DiscoveredAsset(
                         hostname=host.split(".")[0] if "." in host else host,
@@ -145,11 +148,16 @@ class DiscoveryOrchestrator:
                         discovery_time=now,
                         confidence=0.4,
                         status="discovered",
+                        resolved_ips=extra_ips,
                     )
                 else:
                     asset = by_host[host]
                     if finding.source not in asset.discovery_source:
                         asset.discovery_source.append(finding.source)
+                    if extra_ips:
+                        asset.resolved_ips = unique_sorted(
+                            [*asset.resolved_ips, *extra_ips]
+                        )
                 rd = root_domain(host)
                 if rd:
                     related.add(rd)
@@ -250,7 +258,7 @@ class DiscoveryOrchestrator:
                 resolved=validated,
                 unresolved=unresolved,
                 invalid=0,
-                method="dnspython",
+                method=self._validator.last_method,
             ),
             confidence=DiscoveryConfidence(
                 overall=overall,

@@ -47,6 +47,24 @@ class Settings(BaseSettings):
     nmap_safe_scripts_enabled: bool = Field(
         default=False, validation_alias="ID_NMAP_SAFE_SCRIPTS_ENABLED"
     )
+    whatweb_aggression: int = Field(default=3, validation_alias="ID_WHATWEB_AGGRESSION")
+    whatweb_timeout_seconds: float = Field(
+        default=60.0, validation_alias="ID_WHATWEB_TIMEOUT_SECONDS"
+    )
+    gowitness_timeout_seconds: float = Field(
+        default=15.0, validation_alias="ID_GOWITNESS_TIMEOUT_SECONDS"
+    )
+    gowitness_threads: int = Field(default=1, validation_alias="ID_GOWITNESS_THREADS")
+    gowitness_delay_seconds: int = Field(
+        default=1, validation_alias="ID_GOWITNESS_DELAY_SECONDS"
+    )
+    gowitness_window_x: int = Field(default=1280, validation_alias="ID_GOWITNESS_WINDOW_X")
+    gowitness_window_y: int = Field(default=720, validation_alias="ID_GOWITNESS_WINDOW_Y")
+    gowitness_jpeg_quality: int = Field(
+        default=60, validation_alias="ID_GOWITNESS_JPEG_QUALITY"
+    )
+    gowitness_format: str = Field(default="jpeg", validation_alias="ID_GOWITNESS_FORMAT")
+
 
     def port_count_for_mode(self) -> int:
         mode = (self.port_scan_mode or "top100").lower()

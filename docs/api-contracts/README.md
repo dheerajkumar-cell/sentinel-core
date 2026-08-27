@@ -9,6 +9,7 @@ OpenAPI 3.0 specifications for Sentinel Core HTTP APIs. The **api-gateway** expo
 | [dashboard.yaml](./dashboard.yaml) | dashboard-backend `:8003` | `/api/v1/dashboard` |
 | [scheduler.yaml](./scheduler.yaml) | scheduler `:8004` | `/api/v1/schedules` |
 | [notification.yaml](./notification.yaml) | notification-service `:8005` | `/api/v1/notifications` |
+| [vulnerability-ai.yaml](./vulnerability-ai.yaml) | vulnerability-intelligence `:8011` | `/api/v1/vulnerability/ai-analysis` |
 | [gateway.yaml](./gateway.yaml) | api-gateway `:8000` | `/gateway`, health, proxied `/api/v1/*` |
 
 Public entrypoint for local development: `http://localhost:8000`.
