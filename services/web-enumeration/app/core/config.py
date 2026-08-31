@@ -32,6 +32,38 @@ class Settings(BaseSettings):
         validation_alias="DISCOVERY_SERVICE_URL",
     )
 
+    openapi_enabled: bool = Field(default=True, validation_alias="WE_OPENAPI_ENABLED")
+    openapi_paths: str = Field(
+        default=(
+            "/openapi.json,/swagger.json,/swagger/v1/swagger.json,"
+            "/v2/api-docs,/v3/api-docs,/api-docs"
+        ),
+        validation_alias="WE_OPENAPI_PATHS",
+    )
+
+    katana_depth: int = Field(default=2, validation_alias="WE_KATANA_DEPTH")
+    katana_concurrency: int = Field(default=5, validation_alias="WE_KATANA_CONCURRENCY")
+    katana_timeout: float = Field(default=60.0, validation_alias="WE_KATANA_TIMEOUT")
+    katana_max_endpoints: int = Field(
+        default=100, validation_alias="WE_KATANA_MAX_ENDPOINTS"
+    )
+
+    kiterunner_wordlist_path: str = Field(
+        default="data/wordlists/api-routes-small.txt",
+        validation_alias="WE_KITERUNNER_WORDLIST_PATH",
+    )
+    kiterunner_conns: int = Field(default=3, validation_alias="WE_KITERUNNER_CONNS")
+    kiterunner_timeout: float = Field(
+        default=90.0, validation_alias="WE_KITERUNNER_TIMEOUT"
+    )
+    kiterunner_max_endpoints: int = Field(
+        default=100, validation_alias="WE_KITERUNNER_MAX_ENDPOINTS"
+    )
+
+    @property
+    def openapi_path_list(self) -> list[str]:
+        return [p.strip() for p in self.openapi_paths.split(",") if p.strip()]
+
 
 @lru_cache
 def get_settings() -> Settings:

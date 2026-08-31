@@ -47,6 +47,7 @@
   --shadow-glow: 0 0 0 1px rgba(154, 255, 154, 0.15), 0 8px 30px rgba(154, 255, 154, 0.1);
 
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --page-gutter: clamp(1.25rem, 2.6vw, 2.75rem);
 }
 
 *,
@@ -59,6 +60,7 @@ html,
 body {
   margin: 0;
   padding: 0;
+  width: 100%;
   min-height: 100%;
 }
 
@@ -217,9 +219,11 @@ main {
 }
 
 .shell {
-  max-width: 1140px;
-  margin: 0 auto;
-  padding: 1.75rem 1.5rem 4rem;
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0 var(--page-gutter) 3.5rem;
 }
 
 ::selection {
@@ -305,10 +309,13 @@ main {
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
-  margin: 0 0 2rem;
-  padding: 0.9rem 1.1rem;
-  border-radius: var(--radius-lg);
+  margin: 0 calc(-1 * var(--page-gutter)) 1.75rem;
+  padding: 0.9rem var(--page-gutter);
+  border-radius: 0;
   border: 1px solid var(--border);
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
   background: var(--bg-glass-strong);
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
@@ -695,7 +702,7 @@ input[type="file"]::file-selector-button {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1rem;
 }
 
@@ -1089,7 +1096,7 @@ input[type="file"]::file-selector-button {
 /* ---------------------------------------------------------------------- */
 
 .scan-form {
-  max-width: 560px;
+  max-width: none;
 }
 
 .row-2 {
@@ -1116,13 +1123,13 @@ input[type="file"]::file-selector-button {
 }
 
 .page-heading p {
-  max-width: 720px;
+  max-width: 56rem;
   margin: 0.35rem 0 0;
 }
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 0.7rem;
 }
 
@@ -1175,8 +1182,27 @@ input[type="file"]::file-selector-button {
 }
 
 .scan-launcher {
-  max-width: 640px;
+  max-width: none;
   margin-bottom: 1.25rem;
+}
+
+.workspace-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+@media (min-width: 1100px) {
+  .workspace-split {
+    grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.4fr);
+    align-items: start;
+  }
+
+  .workspace-split > .card,
+  .workspace-split > .scan-launcher {
+    margin-bottom: 0;
+  }
 }
 
 .scan-launcher .tabs {
@@ -1276,7 +1302,7 @@ input[type="file"]::file-selector-button {
 }
 
 .analysis-detail-panel {
-  width: min(1100px, 100%);
+  width: min(1600px, calc(100vw - 2 * var(--page-gutter)));
   max-height: calc(100vh - 3rem);
   overflow: auto;
   border: 1px solid var(--border-strong);
@@ -1422,6 +1448,12 @@ input[type="file"]::file-selector-button {
   gap: 1rem;
 }
 
+@media (min-width: 1100px) {
+  .insight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .insight-card {
   padding: 1.15rem;
   border: 1px solid var(--border);
@@ -1459,9 +1491,29 @@ input[type="file"]::file-selector-button {
   margin-bottom: 1rem;
 }
 
+.copilot-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
 .copilot-thread {
   display: grid;
   gap: 1rem;
+  min-width: 0;
+}
+
+@media (min-width: 1200px) {
+  .copilot-workspace {
+    grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  }
+
+  .copilot-query-card {
+    position: sticky;
+    top: 5.5rem;
+    margin-bottom: 0;
+  }
 }
 
 .detail-actions {
@@ -1525,11 +1577,12 @@ input[type="file"]::file-selector-button {
   }
 
   .shell {
-    padding: 1.25rem 1rem 3rem;
+    --page-gutter: 1rem;
+    padding: 0 var(--page-gutter) 3rem;
   }
 
   .header {
-    padding: 0.8rem 0.9rem;
+    padding: 0.8rem var(--page-gutter);
   }
 
   .summary-grid,

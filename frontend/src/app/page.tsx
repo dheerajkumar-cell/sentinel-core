@@ -7,7 +7,7 @@ import { login, TOKEN_KEY } from "@/lib/api";
 const FEATURES = [
   "Automated asset discovery, DNS + certificate intelligence, and org attribution",
   "Infrastructure fingerprinting across ports, services, and technologies",
-  "CSV-driven vulnerability pipeline — Nuclei, Nikto, testssl.sh, Nmap NSE",
+  "CSV-driven vulnerability pipeline — Nuclei, Nikto, ZAP, testssl, sslscan, secret scanners",
   "Correlated findings with multi-scanner confidence scoring",
 ];
 

@@ -81,7 +81,7 @@ ROUTE_TABLE: list[dict[str, str]] = [
         "name": "vulnerability",
         "prefix": "/api/v1/vulnerability",
         "env": "vulnerability_service_url",
-        "description": "Vulnerability Intelligence Engine (Nuclei/Nikto/testssl/Nmap NSE)",
+        "description": "Vulnerability Intelligence Engine (Nuclei/Nikto/ZAP/testssl/sslscan/Nmap NSE + secrets)",
     },
 ]
 

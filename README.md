@@ -38,8 +38,8 @@ See [docs/architecture.md](docs/architecture.md) for workflow stages, events, se
 | asset-discovery | 8007 | External attack surface / DNS discovery |
 | asset-classification | 8008 | Passive DNS/IP classification |
 | infrastructure-discovery | 8009 | Ports, services, tech (no vuln scan) |
-| web-enumeration | 8010 | Live HTTP probe + path discovery |
-| vulnerability-intelligence | 8011 | Vuln scanners (Nuclei/Nikto/testssl/Nmap NSE) |
+| web-enumeration | 8010 | Live HTTP probe, path discovery, API discovery |
+| vulnerability-intelligence | 8011 | Vuln scanners (Nuclei/Nikto/ZAP/testssl/sslscan/Nmap NSE) + secret scanners |
 | frontend | 3000 | Login + dashboard UI |
 | postgres | 5432 | Multi-schema DB |
 | redis | 6379 | Cache / sessions |

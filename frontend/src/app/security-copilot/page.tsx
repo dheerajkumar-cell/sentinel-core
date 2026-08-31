@@ -112,6 +112,7 @@ export default function SecurityCopilotPage() {
         </div>
       </div>
 
+      <div className="copilot-workspace">
       <section className="card copilot-query-card">
         <form onSubmit={submit}>
           <label>
@@ -196,6 +197,7 @@ export default function SecurityCopilotPage() {
         </form>
       </section>
 
+      <div>
       {loading ? (
         <p className="loading">Retrieving Sentinel Core evidence and generating answer…</p>
       ) : null}
@@ -214,6 +216,8 @@ export default function SecurityCopilotPage() {
             evidence={result.evidence}
           />
         ))}
+      </div>
+      </div>
       </div>
     </main>
   );

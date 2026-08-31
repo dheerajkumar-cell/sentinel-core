@@ -776,6 +776,17 @@ export type WebEnumResult = {
     content_type?: string | null;
     source?: string;
   }>;
+  api_endpoints?: Array<{
+    url?: string;
+    host?: string;
+    path?: string;
+    method?: string;
+    status_code?: number | null;
+    content_type?: string | null;
+    source?: string;
+    spec_url?: string | null;
+    operation_id?: string | null;
+  }>;
   plugins_run?: string[];
   plugins_skipped?: string[];
   plugins_failed?: string[];

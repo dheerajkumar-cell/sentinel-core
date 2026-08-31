@@ -609,7 +609,7 @@ export default function DiscoveryPage() {
         features.
       </p>
 
-      <div className="card" style={{ marginBottom: "1.5rem", maxWidth: 640 }}>
+      <div className="card" style={{ marginBottom: "1.5rem" }}>
         <form onSubmit={onSubmit}>
           {error ? <p className="error">{error}</p> : null}
 
@@ -797,7 +797,8 @@ export default function DiscoveryPage() {
           <h2 className="section-title">Web report</h2>
           <p className="muted" style={{ marginTop: 0 }}>
             Live hosts: {(webResult.live_urls || []).length} · Paths:{" "}
-            {(webResult.paths || []).length}
+            {(webResult.paths || []).length} · API endpoints:{" "}
+            {(webResult.api_endpoints || []).length}
           </p>
           <button
             type="button"
@@ -809,6 +810,7 @@ export default function DiscoveryPage() {
                 status: webJob?.status,
                 liveUrls: webResult.live_urls || [],
                 paths: webResult.paths || [],
+                apiEndpoints: webResult.api_endpoints || [],
                 pluginsRun: webResult.plugins_run || [],
                 pluginsSkipped: webResult.plugins_skipped || [],
               })
@@ -824,6 +826,7 @@ export default function DiscoveryPage() {
           {[
             ["Live URLs", (webResult?.live_urls || []).length],
             ["Paths found", (webResult?.paths || []).length],
+            ["API endpoints", (webResult?.api_endpoints || []).length],
             ["Plugins run", (webResult?.plugins_run || []).join(", ") || "—"],
             [
               "Plugins skipped",
@@ -836,6 +839,40 @@ export default function DiscoveryPage() {
             </div>
           ))}
         </div>
+      ) : null}
+
+      {webReportReady && (webResult?.api_endpoints || []).length > 0 ? (
+        <section style={{ marginBottom: "1.5rem" }}>
+          <h2 className="section-title">API endpoints</h2>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th>Path</th>
+                  <th>URL</th>
+                  <th>Status</th>
+                  <th>Source</th>
+                  <th>Spec URL</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(webResult?.api_endpoints || []).map((endpoint, idx) => (
+                  <tr
+                    key={`${endpoint.method || "GET"}-${endpoint.url || idx}`}
+                  >
+                    <td className="mono">{endpoint.method || "GET"}</td>
+                    <td className="mono">{endpoint.path || "—"}</td>
+                    <td className="mono">{endpoint.url || "—"}</td>
+                    <td>{endpoint.status_code ?? "—"}</td>
+                    <td>{endpoint.source || "—"}</td>
+                    <td className="mono">{endpoint.spec_url || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       ) : null}
 
       {reportReady ? (

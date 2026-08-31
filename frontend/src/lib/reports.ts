@@ -686,6 +686,15 @@ export type WebEnumReport = {
     content_type?: string | null;
     source?: string;
   }>;
+  apiEndpoints?: Array<{
+    url?: string;
+    host?: string;
+    path?: string;
+    method?: string;
+    status_code?: number | null;
+    source?: string;
+    spec_url?: string | null;
+  }>;
   pluginsRun: string[];
   pluginsSkipped: string[];
 };
@@ -699,6 +708,7 @@ export function webEnumToCsv(report: WebEnumReport): string {
   lines.push(row(["Summary", "Status", report.status || ""]));
   lines.push(row(["Summary", "Live URLs", report.liveUrls.length]));
   lines.push(row(["Summary", "Paths", report.paths.length]));
+  lines.push(row(["Summary", "API endpoints", (report.apiEndpoints || []).length]));
   lines.push(row(["Summary", "Plugins run", report.pluginsRun.join("; ")]));
   lines.push(
     row(["Summary", "Plugins skipped", report.pluginsSkipped.join("; ")])
@@ -732,6 +742,23 @@ export function webEnumToCsv(report: WebEnumReport): string {
         p.status_code ?? "",
         p.content_type || "",
         p.source || "",
+      ])
+    );
+  }
+
+  lines.push("");
+  lines.push("Section,Method,URL,Host,Path,Status,Source,Spec URL");
+  for (const e of report.apiEndpoints || []) {
+    lines.push(
+      row([
+        "ApiEndpoint",
+        e.method || "GET",
+        e.url || "",
+        e.host || "",
+        e.path || "",
+        e.status_code ?? "",
+        e.source || "",
+        e.spec_url || "",
       ])
     );
   }

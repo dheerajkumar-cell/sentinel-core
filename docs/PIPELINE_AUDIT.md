@@ -11,6 +11,8 @@ Handoff today is **client-pushed JSON** (frontend `discovery/page.tsx` through V
 - Live HTTP chain including VI: `scripts/run_asset_pipeline.py`
 
 Nuclei / Nikto / testssl.sh / Nmap NSE **do execute** inside the VI image when planned.
+sslscan, OWASP ZAP (baseline), TruffleHog, Gitleaks, and detect-secrets are also
+planned for HTTP(S) assets and skip if their binaries are missing.
 
 ---
 
@@ -182,17 +184,25 @@ Nuclei / Nikto / testssl.sh / Nmap NSE **do execute** inside the VI image when p
 
 **Implemented plugins**
 - `NucleiPlugin`, `NiktoPlugin`, `TestsslPlugin`, `NmapNsePlugin`
+- `SslscanPlugin`, `ZapPlugin` (baseline/quick only)
+- `TrufflehogPlugin`, `GitleaksPlugin`, `DetectSecretsPlugin` (fetched in-scope HTTP bodies; no git clone)
 
 **Actually executable plugins**
-- All four run real binaries in the VI image:
+- Core four run real binaries in the VI image:
   - Nuclei v3.3.9 + `/root/nuclei-templates`
   - Nikto (`/opt/nikto` + `/usr/local/bin/nikto`)
   - testssl.sh (`/usr/local/bin/testssl.sh`)
   - Nmap (`apt`) with `--script banner,ssl-cert,http-title,http-headers,vuln`
+- Additional (baked when install succeeds; otherwise skip):
+  - sslscan (`apt`)
+  - TruffleHog + Gitleaks (GitHub releases)
+  - detect-secrets (pip)
+  - OWASP ZAP Linux + JRE (`zap.sh -quickurl` only — not full active scan)
 - Skip only if binary missing, target inapplicable, plan excludes them, or circuit breaker
 
 **Missing dependencies**
-- None for the four scanners in the stock VI image
+- ZAP tarball download is best-effort; plugin skips if `zap.sh` is absent
+- Secret scanners do not clone git repositories — they scan fetched live HTTP content only
 - Alembic `002_vulnerability_scan_assets` must be applied (`scripts/migrate-all.sh` includes this service)
 
 **Blocking issues**
@@ -203,6 +213,33 @@ Nuclei / Nikto / testssl.sh / Nmap NSE **do execute** inside the VI image when p
 
 **Next action**
 - Optional: metadata/`next_stage` docs drift. Finding enrichment P9 is done.
+
+---
+
+## Web Enumeration / API Discovery
+
+**Status:** IMPLEMENTED (web-enum only; no VI handoff)
+
+**Input**
+- Existing `POST /api/v1/web-enum/scan` — live HTTP probe + path discovery, then API discovery on confirmed live URLs
+
+**Output**
+- `WebEnumerationObject` `schema_version` **1.1.0** with `api_endpoints[]`
+- Each endpoint: `method`, `url`, `host`, `path`, `status_code?`, `source` (`katana` | `kiterunner` | `openapi`), `spec_url?`, `operation_id?`
+- Dedup key: `(method, url)`. Off-host Katana/Kiterunner/OpenAPI URLs are dropped.
+
+**Plugins**
+- **OpenAPI parser** — Python; probes `/openapi.json`, `/swagger.json`, `/swagger/v1/swagger.json`, `/v2/api-docs`, `/v3/api-docs`, `/api-docs` plus spec URLs found by path probe / Katana
+- **Katana** v1.7.0 — baked in the web-enumeration image; JS crawl, FQDN scope, API-looking paths only
+- **Kiterunner** (`kr` v1.0.2) — baked; `kr brute` with `data/wordlists/api-routes-small.txt` (not the 35MB Assetnote kite)
+- Missing binaries skip (`binary_unavailable:*`); the job still completes
+
+**UI**
+- Asset Scan (`/discovery` web mode): API endpoint stat + table + CSV `ApiEndpoint` section
+
+**Out of scope**
+- No automatic handoff to Vulnerability Intelligence / Nuclei
+- No authenticated API scanning or GraphQL introspection
 
 ---
 
