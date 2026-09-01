@@ -16,12 +16,22 @@ class NotificationChannel(str, Enum):
     GOOGLE_CHAT = "google_chat"
     WEBHOOK = "webhook"
     SIEM = "siem"
+    IN_APP = "in_app"
 
 
 class NotificationStatus(str, Enum):
     PENDING = "pending"
     SENT = "sent"
     FAILED = "failed"
+
+
+class NotificationSeverity(str, Enum):
+    """Urgency level for in-app notifications."""
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    INFO = "info"
 
 
 @dataclass
@@ -35,4 +45,7 @@ class Notification:
     created_by: Optional[str] = None
     created_at: Optional[datetime] = None
     sent_at: Optional[datetime] = None
+    read_at: Optional[datetime] = None
+    severity: NotificationSeverity = NotificationSeverity.INFO
+    category: Optional[str] = None  # scan_completed, finding_created, sync_alert, etc.
     metadata: dict[str, Any] = field(default_factory=dict)

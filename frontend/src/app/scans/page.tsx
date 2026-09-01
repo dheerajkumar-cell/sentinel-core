@@ -10,6 +10,7 @@ import {
   getStoredToken,
   listScans,
   listSchedules,
+  updateSchedule,
   type IntervalUnit,
   type Scan,
   type Schedule,
@@ -54,6 +55,13 @@ export default function ScansPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Schedule | null>(null);
+  const [busyScheduleId, setBusyScheduleId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{
+    id: string;
+    name: string;
+    target: string;
+  } | null>(null);
 
   const refresh = useCallback(async () => {
     const t = getStoredToken();
@@ -65,8 +73,8 @@ export default function ScansPage() {
       listScans(t),
       listSchedules(t),
     ]);
-    setScans(scanItems);
-    setSchedules(scheduleItems);
+    setScans(scanItems ?? []);
+    setSchedules(scheduleItems ?? []);
   }, [router]);
 
   useEffect(() => {
@@ -145,16 +153,49 @@ export default function ScansPage() {
     }
   }
 
-  async function onDeleteSchedule(id: string) {
+  async function confirmDeleteSchedule() {
+    const schedule = pendingDelete;
     const t = getStoredToken();
-    if (!t) return;
+    if (!schedule || !t) return;
     setError(null);
+    setBusyScheduleId(schedule.id);
     try {
-      await deleteSchedule(t, id);
-      setSuccess("Schedule removed.");
+      await deleteSchedule(t, schedule.id);
+      setPendingDelete(null);
+      setEditing((current) => (current?.id === schedule.id ? null : current));
+      setSuccess(`Removed schedule for ${schedule.target}.`);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed");
+      setError(err instanceof Error ? err.message : "Failed to remove schedule");
+    } finally {
+      setBusyScheduleId(null);
+    }
+  }
+
+  async function saveScheduleEdit() {
+    const t = getStoredToken();
+    if (!t || !editing) return;
+    const name = editing.name.trim();
+    const target = editing.target.trim();
+    if (!name) {
+      setError("Schedule name is required");
+      return;
+    }
+    if (!target) {
+      setError("Target / domain is required");
+      return;
+    }
+    setError(null);
+    setBusyScheduleId(editing.id);
+    try {
+      await updateSchedule(t, editing.id, { name, target });
+      setEditing(null);
+      setSuccess(`Updated schedule target to ${target}.`);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update schedule");
+    } finally {
+      setBusyScheduleId(null);
     }
   }
 
@@ -269,10 +310,63 @@ export default function ScansPage() {
         </form>
       </div>
 
+      {pendingDelete ? (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!busyScheduleId) setPendingDelete(null);
+          }}
+        >
+          <div
+            className="card modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="remove-schedule-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="remove-schedule-title" className="section-title">
+              Remove this schedule?
+            </h2>
+            <p className="muted" style={{ marginTop: 0 }}>
+              This stops future runs. Scans that already started are not
+              cancelled.
+            </p>
+            <p>
+              <strong>{pendingDelete.name}</strong>
+              <br />
+              <span className="mono">{pendingDelete.target}</span>
+              <br />
+              <span className="muted small">{describeSchedule(pendingDelete)}</span>
+            </p>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={busyScheduleId === pendingDelete.id}
+                onClick={() => setPendingDelete(null)}
+              >
+                Keep schedule
+              </button>
+              <button
+                type="button"
+                className="btn-danger"
+                disabled={busyScheduleId === pendingDelete.id}
+                onClick={() => void confirmDeleteSchedule()}
+              >
+                {busyScheduleId === pendingDelete.id
+                  ? "Removing…"
+                  : "Remove schedule"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {loading ? <p className="loading">Loading…</p> : null}
 
       {!loading ? (
-        <div className="row-2 panels">
+        <div className="panels">
           <section>
             <h2 className="section-title">Recent scans</h2>
             {scans.length === 0 ? (
@@ -308,7 +402,11 @@ export default function ScansPage() {
           </section>
 
           <section>
-            <h2 className="section-title">Schedules</h2>
+            <h2 className="section-title">Scheduled &amp; recurring</h2>
+            <p className="muted" style={{ marginTop: "-0.35rem" }}>
+              Remove a one-time or recurring scan, or fix the target if the
+              domain was typed wrong.
+            </p>
             {schedules.length === 0 ? (
               <p className="muted">No schedules yet.</p>
             ) : (
@@ -316,37 +414,116 @@ export default function ScansPage() {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Name</th>
+                      <th>Name / target</th>
                       <th>Cadence</th>
                       <th>Next run</th>
-                      <th></th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {schedules.map((s) => (
-                      <tr key={s.id}>
-                        <td>
-                          <div>{s.name}</div>
-                          <div className="mono muted small">{s.target}</div>
-                        </td>
-                        <td>
-                          {describeSchedule(s)}
-                          {!s.enabled ? (
-                            <span className="badge status-cancelled">off</span>
-                          ) : null}
-                        </td>
-                        <td>{formatWhen(s.next_run_at)}</td>
-                        <td>
-                          <button
-                            type="button"
-                            className="btn-ghost btn-small"
-                            onClick={() => onDeleteSchedule(s.id)}
-                          >
-                            Delete
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {schedules.map((s) => {
+                      const isEditing = editing?.id === s.id;
+                      const busy = busyScheduleId === s.id;
+                      return (
+                        <tr key={s.id}>
+                          <td>
+                            {isEditing ? (
+                              <div className="scan-form" style={{ margin: 0 }}>
+                                <label htmlFor={`edit-name-${s.id}`}>Name</label>
+                                <input
+                                  id={`edit-name-${s.id}`}
+                                  value={editing.name}
+                                  onChange={(e) =>
+                                    setEditing({
+                                      ...editing,
+                                      name: e.target.value,
+                                    })
+                                  }
+                                />
+                                <label htmlFor={`edit-target-${s.id}`}>
+                                  Target
+                                </label>
+                                <input
+                                  id={`edit-target-${s.id}`}
+                                  value={editing.target}
+                                  onChange={(e) =>
+                                    setEditing({
+                                      ...editing,
+                                      target: e.target.value,
+                                    })
+                                  }
+                                />
+                              </div>
+                            ) : (
+                              <>
+                                <div>{s.name}</div>
+                                <div className="mono muted small">{s.target}</div>
+                              </>
+                            )}
+                          </td>
+                          <td>
+                            {describeSchedule(s)}
+                            {!s.enabled ? (
+                              <span className="badge status-cancelled">off</span>
+                            ) : null}
+                          </td>
+                          <td>{formatWhen(s.next_run_at)}</td>
+                          <td>
+                            <div className="table-actions">
+                              {isEditing ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn-ghost btn-small"
+                                    disabled={busy}
+                                    onClick={() => setEditing(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-small"
+                                    disabled={busy}
+                                    onClick={() => void saveScheduleEdit()}
+                                  >
+                                    {busy ? "Saving…" : "Save target"}
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn-ghost btn-small"
+                                    disabled={busy}
+                                    onClick={() => {
+                                      setError(null);
+                                      setEditing({
+                                        id: s.id,
+                                        name: s.name,
+                                        target: s.target,
+                                      });
+                                    }}
+                                  >
+                                    Edit target
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-danger btn-small"
+                                    disabled={busy}
+                                    onClick={() => {
+                                      setError(null);
+                                      setPendingDelete(s);
+                                    }}
+                                  >
+                                    Remove
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -117,6 +117,7 @@ Set `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`) — see `frontend/.e
 
 ## Docs
 
+- [How it works](docs/HOW_IT_WORKS.md) — start here after a pull
 - [Architecture](docs/architecture.md)
 - [Database schema](docs/database-schema.md)
 - [API contracts](docs/api-contracts/README.md)
@@ -124,9 +125,8 @@ Set `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`) — see `frontend/.e
 
 ## Deferred items
 
-- Discovery / validation / enumeration / vulnerability / intelligence **scanner workers**
-- Real notification providers (email, Slack, Teams, Google Chat, webhook, SIEM)
-- Full report export pipelines
+- Real notification providers (email, Slack, Teams, Google Chat, webhook, SIEM) — in-app is implemented
+- Some OSINT / fingerprint plugins without API keys or binaries
 - Production secret management (K8s secrets are placeholders)
 
 ## License

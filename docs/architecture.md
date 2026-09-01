@@ -1,19 +1,23 @@
 # Sentinel Core Architecture
 
-Sentinel Core is an enterprise security research platform composed of FastAPI microservices, a Next.js control plane UI, Postgres (multi-schema), Redis, and RabbitMQ. **Scanner execution is intentionally deferred** — orchestrator stages are contracts/stubs only.
+Sentinel Core is an enterprise security research platform composed of FastAPI microservices, a Next.js control plane UI, Postgres (multi-schema), Redis, and RabbitMQ.
+
+For the current product story (Asset Scan pipeline, classified vs infra, schedules, in-app notifications), start with [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
+
+Discovery, classification, infrastructure, web-enum, and vulnerability-intelligence **do execute** as their own services. Scan-orchestrator now has a `PipelineWorker` that consumes `scan.requested` and calls those services in order. External notification providers remain stub (`delivery=stub`).
 
 ## Workflow stages (1–6)
 
 | Stage | Name | Owner | Status |
 |------:|------|-------|--------|
-| 1 | Discovery | scan-orchestrator (contract) | Deferred — asset/host discovery scanners not implemented |
-| 2 | Validation | scan-orchestrator (contract) | Deferred — reachability/auth validation workers not implemented |
-| 3 | Enumeration | scan-orchestrator (contract) | Deferred — service/tech enumeration not implemented |
-| 4 | Vulnerability | vulnerability-intelligence | Implemented — CSV-driven bulk pipeline (consumes Infrastructure Discovery CSV export, no manual target) or ad-hoc single-target scans; Nuclei/Nikto/testssl/Nmap NSE selected per-asset by a declarative scan planner; scan-orchestrator stage enum remains a contract stub |
-| 5 | Intelligence | scan-orchestrator (contract) | Deferred — enrichment / correlation not implemented |
-| 6 | Notify & report | notification-service + dashboard | Partial — stub delivery + dashboard overview |
+| 1 | Discovery | target-intelligence + asset-discovery | Implemented as standalone services; orchestrator worker calls them |
+| 2 | Validation | asset-classification | Labels Live/Dead, External/Internal, cloud/CDN |
+| 3 | Enumeration | infrastructure-discovery + web-enumeration | Ports/services/HTTP/screenshots; optional path enum |
+| 4 | Vulnerability | vulnerability-intelligence | CSV or infra-driven planner (Nuclei/Nikto/testssl/Nmap NSE, …) |
+| 5 | Intelligence | AI analysis / Security Copilot | On-demand over completed scan results |
+| 6 | Notify & report | notification-service + dashboard | In-app notifications; external channels still stub |
 
-Scan jobs progress through lifecycle statuses: `pending` → `queued` → `running` → `completed` | `failed` | `cancelled`. Stage enums exist for API contracts; no worker pipeline executes them yet.
+Scan jobs progress through lifecycle statuses: `pending` → `queued` → `running` → `completed` | `failed` | `cancelled`. A `PipelineWorker` in scan-orchestrator consumes `scan.requested` and drives the HTTP pipeline. The Asset Scan UI can also run the same stages client-side.
 
 ## Service map
 
@@ -54,9 +58,9 @@ Exchange: `sentinel.events` (topic)
 
 | Routing key | Publisher | Consumer (planned) |
 |-------------|-----------|--------------------|
-| `scan.requested` | scan-orchestrator | scanner workers (deferred) |
-| `scan.completed` | orchestrator / workers | dashboard, notifications |
-| `finding.created` | workers (deferred) | dashboard, notifications |
+| `scan.requested` | scan-orchestrator | `PipelineWorker` |
+| `scan.completed` | pipeline worker | notification-service (in-app) |
+| `finding.created` | pipeline worker | notification-service (critical/high) |
 | `notification.send` | any | notification-service |
 | `schedule.trigger` | scheduler | orchestrator (create scan) |
 

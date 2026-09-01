@@ -4,7 +4,7 @@ End-to-end path under review:
 
 `Target → Target Intelligence → Asset Discovery → Asset Classification → Infrastructure Discovery → Vulnerability Intelligence → Normalization → Correlation → Results API`
 
-Handoff today is **client-pushed JSON** (frontend `discovery/page.tsx` through Vulnerability Intelligence; P0 added Infra → VI via `infrastructure_result`). Scan-orchestrator stage enums remain contract stubs and do **not** drive this pipeline.
+Handoff is still **JSON between stages**. The Asset Scan UI (`frontend/src/app/discovery/page.tsx`) pushes each blob into the next service. Scan-orchestrator also has a `PipelineWorker` that consumes `scan.requested` and calls the same HTTP APIs (TI → AD → AC → ID → WE → VI). See [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
 
 **P6 operational entry points (no new services):**
 - Deterministic fixture verifier: `scripts/verify_pipeline_e2e.py` (+ `tests/e2e/test_pipeline_e2e.py`)
@@ -451,7 +451,7 @@ Verified 2026-08-17: existing `GowitnessPlugin` + pinned Gowitness **3.1.1** and
 | binary path | `/usr/local/bin/gowitness` (on `PATH`) |
 | browser / runtime | apt `chromium` at `/usr/bin/chromium` plus `fonts-liberation` / `fonts-dejavu-core`. Plugin passes `--chrome-path` |
 | execution flow | httpx sets `http_url` → `authorized_gowitness_url()` → `gowitness scan single -u {url} -s {screenshot_dir}/{host} -T {timeout} --write-none` → scan new image files → `ScreenshotInfo` on `InfrastructureIntelligenceObject` |
-| storage approach | Existing Compose volume `infra_screenshots` → `/app/data/screenshots` (`ID_SCREENSHOT_DIR`). No new storage service. API `path` is a relative reference (e.g. `app.example.com/shot.jpeg`) |
+| storage approach | Existing Compose volume `infra_screenshots` → `/app/data/screenshots` (`ID_SCREENSHOT_DIR`). No new storage service. API `path` is a relative reference (e.g. `app.example.com/shot.jpeg`). `GET /jobs/{id}/screenshot?path=` serves listed files to the Asset Scan UI |
 | normalized metadata | `ScreenshotInfo`: `url`, `hostname`, `path`, `content_type`, `captured_at`, `status` (`captured` / `failed` / `timeout` / `skipped`) |
 | deduplication | Scan-scoped `screenshot_seen` set; `normalize_screenshot_url()` (host case, default port, trailing slash). Duplicate URL skipped without a second capture |
 | limits | `ID_GOWITNESS_TIMEOUT_SECONDS` (page load), `ID_GOWITNESS_THREADS`, `ID_GOWITNESS_DELAY_SECONDS`, `ID_GOWITNESS_WINDOW_X/Y`, `ID_GOWITNESS_JPEG_QUALITY` |

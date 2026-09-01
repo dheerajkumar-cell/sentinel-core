@@ -1,8 +1,9 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
+import { InfraAssetDetail } from "@/components/InfraAssetDetail";
 import { VulnScanPanel } from "@/components/VulnScanPanel";
 import {
   downloadVulnerabilityExport,
@@ -11,8 +12,11 @@ import {
   getStoredToken,
   getVulnerabilityScanAssets,
   getVulnerabilityScanResults,
+  listClassificationJobs,
   listDiscoveryJobs,
+  listInfrastructureJobs,
   listIntelligenceJobs,
+  listVulnerabilityScans,
   listWebEnumJobs,
   pollClassificationJob,
   pollDiscoveryJob,
@@ -41,6 +45,11 @@ import {
   type WebEnumJob,
   type WebEnumResult,
 } from "@/lib/api";
+import {
+  latestCompletedJob,
+  latestMatchingJob,
+  jobTimestamp,
+} from "@/lib/pipelineJobs";
 import {
   buildCombinedReport,
   downloadCsvReport,
@@ -215,7 +224,15 @@ export default function DiscoveryPage() {
   const [intelligenceJobs, setIntelligenceJobs] = useState<IntelligenceJob[]>(
     []
   );
+  const [classificationJobs, setClassificationJobs] = useState<
+    ClassificationJob[]
+  >([]);
+  const [infrastructureJobs, setInfrastructureJobs] = useState<
+    InfrastructureJob[]
+  >([]);
+  const [vulnHistory, setVulnHistory] = useState<VulnScanStatus[]>([]);
   const [webJobs, setWebJobs] = useState<WebEnumJob[]>([]);
+  const didRestore = useRef(false);
   const [discoveryJob, setDiscoveryJob] = useState<DiscoveryJob | null>(null);
   const [intelligenceJob, setIntelligenceJob] =
     useState<IntelligenceJob | null>(null);
@@ -244,21 +261,164 @@ export default function DiscoveryPage() {
       router.replace("/");
       return;
     }
-    const [dJobs, iJobs, wJobs] = await Promise.all([
+    const [dJobs, iJobs, cJobs, infraJobs, vScans, wJobs] = await Promise.all([
       listDiscoveryJobs(token),
       listIntelligenceJobs(token),
+      listClassificationJobs(token).catch(() => [] as ClassificationJob[]),
+      listInfrastructureJobs(token).catch(() => [] as InfrastructureJob[]),
+      listVulnerabilityScans(token, { limit: 50 })
+        .then((body) => body.items)
+        .catch(() => [] as VulnScanStatus[]),
       listWebEnumJobs(token).catch(() => [] as WebEnumJob[]),
     ]);
     setDiscoveryJobs(dJobs);
     setIntelligenceJobs(iJobs);
+    setClassificationJobs(cJobs);
+    setInfrastructureJobs(infraJobs);
+    setVulnHistory(vScans);
     setWebJobs(wJobs);
+    return { dJobs, iJobs, cJobs, infraJobs, vScans, wJobs };
   }, [router]);
+
+  const loadVulnForTarget = useCallback(
+    async (
+      token: string,
+      target: string,
+      scans: VulnScanStatus[]
+    ) => {
+      const match = latestMatchingJob(
+        scans,
+        target,
+        (item) => item.target || item.name,
+        (item) =>
+          item.status === "completed" ||
+          item.status === "partial" ||
+          item.status === "running"
+      );
+      if (!match) {
+        setVulnScan(null);
+        setVulnResults(null);
+        setVulnAssets([]);
+        return;
+      }
+      setVulnScan(match);
+      try {
+        const planned = await getVulnerabilityScanAssets(token, match.scan_id);
+        setVulnAssets(planned.assets);
+      } catch {
+        setVulnAssets([]);
+      }
+      if (match.status === "completed" || match.status === "partial" || match.result) {
+        try {
+          setVulnResults(await getVulnerabilityScanResults(token, match.scan_id));
+        } catch {
+          setVulnResults(null);
+        }
+      } else {
+        setVulnResults(null);
+      }
+    },
+    []
+  );
+
+  const applyPipelineForTarget = useCallback(
+    async (
+      target: string,
+      lists: {
+        dJobs: DiscoveryJob[];
+        iJobs: IntelligenceJob[];
+        cJobs: ClassificationJob[];
+        infraJobs: InfrastructureJob[];
+        vScans: VulnScanStatus[];
+      },
+      preferred?: {
+        discovery?: DiscoveryJob | null;
+        infrastructure?: InfrastructureJob | null;
+      }
+    ) => {
+      const token = getStoredToken();
+      setScanMode("dns");
+      setDiscoveryJob(
+        preferred?.discovery ||
+          latestMatchingJob(
+            lists.dJobs,
+            target,
+            (j) => j.target_value,
+            (j) => Boolean(j.result)
+          )
+      );
+      setIntelligenceJob(
+        latestMatchingJob(
+          lists.iJobs,
+          target,
+          (j) => j.target_value,
+          (j) => Boolean(j.profile)
+        )
+      );
+      setClassificationJob(
+        latestMatchingJob(
+          lists.cJobs,
+          target,
+          (j) => j.target_value,
+          (j) => Boolean(j.result)
+        )
+      );
+      let infra =
+        preferred?.infrastructure ||
+        latestMatchingJob(
+          lists.infraJobs,
+          target,
+          (j) => j.target_value,
+          (j) => Boolean(j.result)
+        );
+      if (token && infra && !infra.result) {
+        try {
+          const report = await getInfrastructureReport(token, infra.id);
+          infra = { ...infra, result: report };
+        } catch {
+          /* keep list payload */
+        }
+      }
+      setInfrastructureJob(infra);
+      setSelectedInfra(null);
+      setVulnSkipped(null);
+      setWebJob(null);
+      setStage("done");
+      if (token) {
+        await loadVulnForTarget(token, target, lists.vScans);
+      }
+    },
+    [loadVulnForTarget]
+  );
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        await refresh();
+        const lists = await refresh();
+        if (cancelled || didRestore.current || !lists) return;
+        didRestore.current = true;
+        const latestInfra = latestCompletedJob(lists.infraJobs);
+        const latestDisco = latestCompletedJob(lists.dJobs);
+        const newest =
+          latestInfra && latestDisco
+            ? jobTimestamp(latestInfra) >= jobTimestamp(latestDisco)
+              ? { kind: "infra" as const, job: latestInfra }
+              : { kind: "disco" as const, job: latestDisco }
+            : latestInfra
+              ? { kind: "infra" as const, job: latestInfra }
+              : latestDisco
+                ? { kind: "disco" as const, job: latestDisco }
+                : null;
+        if (newest) {
+          await applyPipelineForTarget(
+            newest.job.target_value,
+            lists,
+            newest.kind === "infra"
+              ? { infrastructure: newest.job }
+              : { discovery: newest.job }
+          );
+        }
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Failed to load");
@@ -270,7 +430,7 @@ export default function DiscoveryPage() {
     return () => {
       cancelled = true;
     };
-  }, [refresh]);
+  }, [refresh, applyPipelineForTarget]);
 
   const report = useMemo(
     () =>
@@ -1097,49 +1257,11 @@ export default function DiscoveryPage() {
       ) : null}
 
       {selectedInfra ? (
-        <div className="card" style={{ marginBottom: "1.5rem" }}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              gap: "1rem",
-              alignItems: "center",
-            }}
-          >
-            <h2 className="section-title" style={{ margin: 0 }}>
-              Asset · {selectedInfra.hostname}
-            </h2>
-            <button
-              type="button"
-              className="btn-ghost btn-small"
-              onClick={() => setSelectedInfra(null)}
-            >
-              Close
-            </button>
-          </div>
-          <p className="muted">
-            IP: <span className="mono">{(selectedInfra.ip || []).join(", ") || "—"}</span>
-            {selectedInfra.operating_system
-              ? ` · OS: ${selectedInfra.operating_system}`
-              : ""}
-          </p>
-          <h3 className="section-title">Open ports / services</h3>
-          <pre className="json-block">
-            {JSON.stringify(selectedInfra.ports || [], null, 2)}
-          </pre>
-          <h3 className="section-title">HTTP metadata</h3>
-          <pre className="json-block">
-            {JSON.stringify(selectedInfra.http || {}, null, 2)}
-          </pre>
-          <h3 className="section-title">Technologies</h3>
-          <pre className="json-block">
-            {JSON.stringify(selectedInfra.technologies || [], null, 2)}
-          </pre>
-          <h3 className="section-title">Screenshots</h3>
-          <pre className="json-block">
-            {JSON.stringify(selectedInfra.screenshots || [], null, 2)}
-          </pre>
-        </div>
+        <InfraAssetDetail
+          asset={selectedInfra}
+          jobId={infrastructureJob?.id}
+          onClose={() => setSelectedInfra(null)}
+        />
       ) : null}
 
       {summary ? (
@@ -1297,6 +1419,72 @@ export default function DiscoveryPage() {
       {loading ? <p className="loading">Loading jobs…</p> : null}
       {!loading ? (
         <section>
+          <h2 className="section-title">Recent asset scans</h2>
+          {infrastructureJobs.length === 0 ? (
+            <p className="muted">No infrastructure / asset scan jobs yet.</p>
+          ) : (
+            <div className="table-wrap" style={{ marginBottom: "1.5rem" }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Target</th>
+                    <th>Status</th>
+                    <th>Assets</th>
+                    <th>Open ports</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {infrastructureJobs.map((j) => {
+                    const summary = j.result?.summary;
+                    return (
+                      <tr key={j.id}>
+                        <td className="mono">{j.target_value}</td>
+                        <td>
+                          <span className={`badge status-${j.status}`}>
+                            {j.status}
+                          </span>
+                        </td>
+                        <td>
+                          {summary?.assets_scanned ??
+                            j.result?.assets?.length ??
+                            "—"}
+                        </td>
+                        <td>
+                          {summary?.total_open_ports ??
+                            summary?.open_ports ??
+                            "—"}
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn-ghost btn-small"
+                            onClick={() => {
+                              void applyPipelineForTarget(
+                                j.target_value,
+                                {
+                                  dJobs: discoveryJobs,
+                                  iJobs: intelligenceJobs,
+                                  cJobs: classificationJobs,
+                                  infraJobs: infrastructureJobs,
+                                  vScans: vulnHistory,
+                                },
+                                { infrastructure: j }
+                              );
+                            }}
+                            disabled={j.status === "failed" && !j.result}
+                          >
+                            View
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
           <h2 className="section-title">Recent discovery jobs</h2>
           {discoveryJobs.length === 0 ? (
             <p className="muted">No discovery jobs yet.</p>
@@ -1333,22 +1521,17 @@ export default function DiscoveryPage() {
                             type="button"
                             className="btn-ghost btn-small"
                             onClick={() => {
-                              setDiscoveryJob(j);
-                              const match = intelligenceJobs.find(
-                                (ij) =>
-                                  ij.target_value === j.target_value &&
-                                  ij.profile
+                              void applyPipelineForTarget(
+                                j.target_value,
+                                {
+                                  dJobs: discoveryJobs,
+                                  iJobs: intelligenceJobs,
+                                  cJobs: classificationJobs,
+                                  infraJobs: infrastructureJobs,
+                                  vScans: vulnHistory,
+                                },
+                                { discovery: j }
                               );
-                              setIntelligenceJob(match || null);
-                              setClassificationJob(null);
-                              setInfrastructureJob(null);
-                              setVulnScan(null);
-                              setVulnResults(null);
-                              setVulnAssets([]);
-                              setVulnSkipped(null);
-                              setWebJob(null);
-                              setScanMode("dns");
-                              setStage("done");
                             }}
                             disabled={!j.result}
                           >

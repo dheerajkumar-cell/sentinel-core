@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from app.core.config import get_settings
+from app.infrastructure.worker.pipeline_worker import PipelineWorker
 from app.presentation.api.v1.scans import router as scans_router
 from sentinel_common.database import dispose_db, init_db
 from sentinel_common.fastapi_app import create_app
@@ -25,10 +26,19 @@ async def _on_startup(app: FastAPI) -> None:
     except Exception as exc:  # pragma: no cover - broker optional at boot
         logger.warning("rabbitmq_connect_failed", error=str(exc))
     app.state.message_bus = bus
+
+    # Start pipeline worker — consumes scan.requested and drives stages
+    worker = PipelineWorker(settings, message_bus=bus)
+    worker.start()
+    app.state.pipeline_worker = worker
+
     logger.info("scan_orchestrator_started")
 
 
 async def _on_shutdown(app: FastAPI) -> None:
+    worker = getattr(app.state, "pipeline_worker", None)
+    if worker is not None:
+        await worker.stop()
     bus = getattr(app.state, "message_bus", None)
     if bus is not None:
         await bus.disconnect()

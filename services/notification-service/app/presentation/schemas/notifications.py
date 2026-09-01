@@ -26,9 +26,12 @@ class NotificationResponse(BaseModel):
     subject: str
     body: str
     status: NotificationStatus
+    severity: Optional[str] = "info"
+    category: Optional[str] = None
     created_by: Optional[str] = None
     created_at: Optional[datetime] = None
     sent_at: Optional[datetime] = None
+    read_at: Optional[datetime] = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     model_config = {"from_attributes": True}

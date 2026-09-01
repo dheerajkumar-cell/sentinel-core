@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect, status
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.services.orchestrator import InfrastructureOrchestrator
+from app.application.services.screenshot_store import resolve_screenshot_file
 from app.application.use_cases.run_infrastructure_scan import RunInfrastructureScan
 from app.core.config import get_settings
 from app.domain.entities.infrastructure import TargetKind
@@ -150,6 +153,34 @@ async def get_asset_details(
         if asset.asset_id == asset_id or asset.hostname == asset_id:
             return AssetDetailResponse(job_id=job_id, asset=asset)
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+
+
+@router.get("/jobs/{job_id}/screenshot")
+async def get_job_screenshot(
+    job_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    _: Annotated[TokenPayload, Depends(require_permissions("infrastructure:read"))],
+    path: str = Query(..., min_length=1, max_length=1024),
+) -> FileResponse:
+    """Serve a gowitness image that belongs to this job's stored result."""
+    job = await _use_case(session)._repo.get_job(job_id)
+    if job is None or not job.result:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
+    settings = get_settings()
+    file_path = resolve_screenshot_file(
+        Path(settings.screenshot_dir), job.result, path
+    )
+    if file_path is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Screenshot not found"
+        )
+    media = "image/jpeg"
+    suffix = file_path.suffix.lower()
+    if suffix == ".png":
+        media = "image/png"
+    elif suffix == ".webp":
+        media = "image/webp"
+    return FileResponse(file_path, media_type=media, filename=file_path.name)
 
 
 @router.get("/jobs/{job_id}/ports", response_model=PortsResponse)

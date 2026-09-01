@@ -133,13 +133,17 @@ Postgres database `sentinel` with one schema per bounded context. Schemas are cr
 | Column | Type | Notes |
 |--------|------|-------|
 | id | UUID PK | |
-| channel | VARCHAR NOT NULL | email/slack/teams/google_chat/webhook/siem |
+| channel | VARCHAR NOT NULL | email/slack/teams/google_chat/webhook/siem/in_app |
+| recipient | VARCHAR NOT NULL | |
 | subject | VARCHAR | |
 | body | TEXT | |
 | status | VARCHAR | PENDING/SENT/FAILED |
+| severity | VARCHAR NOT NULL | critical/high/medium/low/info (default info) |
+| category | VARCHAR | scan_completed, finding_created, sync_alert, general |
 | metadata | JSONB | includes `delivery=stub` |
 | created_at | TIMESTAMPTZ | |
 | sent_at | TIMESTAMPTZ | |
+| read_at | TIMESTAMPTZ | set when an in-app notification is marked read |
 
 ### notifications.channel_configs
 

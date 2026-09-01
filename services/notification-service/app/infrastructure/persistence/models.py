@@ -25,10 +25,13 @@ class NotificationModel(Base):
     subject: Mapped[str] = mapped_column(String(512), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending", index=True)
+    severity: Mapped[str] = mapped_column(String(32), nullable=False, default="info", index=True)
+    category: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     created_by: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     meta: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    read_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ChannelConfigModel(Base):

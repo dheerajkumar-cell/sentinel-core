@@ -207,6 +207,27 @@ export async function deleteSchedule(
   }
 }
 
+export async function updateSchedule(
+  token: string,
+  scheduleId: string,
+  input: {
+    name?: string;
+    target?: string;
+    enabled?: boolean;
+    metadata?: Record<string, unknown>;
+  }
+): Promise<Schedule> {
+  const res = await fetch(`${API_URL}/api/v1/schedules/${scheduleId}`, {
+    method: "PATCH",
+    headers: authHeaders(token),
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to update schedule"));
+  }
+  return res.json();
+}
+
 export type TargetKind = "domain" | "organization" | "ip" | "cidr" | "asn";
 
 export type IntelligenceProfile = {
@@ -489,6 +510,21 @@ export async function startAssetClassification(
   return res.json();
 }
 
+export async function listClassificationJobs(
+  token: string
+): Promise<ClassificationJob[]> {
+  const res = await fetch(`${API_URL}/api/v1/classification/jobs?limit=50`, {
+    method: "GET",
+    headers: authHeaders(token),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load classification jobs"));
+  }
+  const body = await res.json();
+  return body.items ?? [];
+}
+
 export async function getClassificationJob(
   token: string,
   jobId: string
@@ -569,9 +605,11 @@ export type InfraTechnology = {
 
 export type InfraScreenshot = {
   url?: string | null;
+  hostname?: string | null;
   path?: string | null;
   content_type?: string | null;
   captured_at?: string | null;
+  status?: string | null;
 };
 
 export type InfraAsset = {
@@ -723,6 +761,26 @@ export async function getInfrastructureReport(
     throw new Error(await parseError(res, "Failed to load infrastructure report"));
   }
   return res.json();
+}
+
+export async function getInfrastructureScreenshot(
+  token: string,
+  jobId: string,
+  path: string
+): Promise<Blob> {
+  const params = new URLSearchParams({ path });
+  const res = await fetch(
+    `${API_URL}/api/v1/infrastructure/jobs/${jobId}/screenshot?${params}`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load screenshot"));
+  }
+  return res.blob();
 }
 
 export function scannableInfrastructureAssets(
@@ -1858,6 +1916,84 @@ export async function querySecurityCopilot(
     throw new Error(await parseError(res, "Security Copilot query failed"));
   }
   return res.json();
+}
+
+/* ── In-App Notifications ────────────────────────────────────────────── */
+
+export type AppNotification = {
+  id: string;
+  channel: string;
+  recipient: string;
+  subject: string;
+  body: string;
+  status: string;
+  severity: string;
+  category: string | null;
+  created_by: string | null;
+  created_at: string | null;
+  sent_at: string | null;
+  read_at: string | null;
+  metadata: Record<string, unknown>;
+};
+
+export async function fetchUnreadCount(token: string): Promise<number> {
+  const res = await fetch(`${API_URL}/api/v1/notifications/unread-count`, {
+    method: "GET",
+    headers: authHeaders(token),
+    cache: "no-store",
+  });
+  if (!res.ok) return 0;
+  const body = await res.json();
+  return body.unread ?? 0;
+}
+
+export async function listNotifications(
+  token: string,
+  opts?: {
+    channel?: string;
+    category?: string;
+    unread_only?: boolean;
+    limit?: number;
+    offset?: number;
+  }
+): Promise<AppNotification[]> {
+  const params = new URLSearchParams();
+  if (opts?.channel) params.set("channel", opts.channel);
+  if (opts?.category) params.set("category", opts.category);
+  if (opts?.unread_only) params.set("unread_only", "true");
+  params.set("limit", String(opts?.limit ?? 50));
+  params.set("offset", String(opts?.offset ?? 0));
+  const res = await fetch(
+    `${API_URL}/api/v1/notifications?${params}`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) return [];
+  const body = await res.json();
+  return body.items ?? [];
+}
+
+export async function markNotificationRead(
+  token: string,
+  notificationId: string
+): Promise<void> {
+  await fetch(`${API_URL}/api/v1/notifications/${notificationId}/read`, {
+    method: "POST",
+    headers: authHeaders(token),
+  });
+}
+
+export async function markAllNotificationsRead(token: string): Promise<number> {
+  const res = await fetch(`${API_URL}/api/v1/notifications/mark-all-read`, {
+    method: "POST",
+    headers: authHeaders(token),
+  });
+  if (!res.ok) return 0;
+  const body = await res.json();
+  return body.marked ?? 0;
 }
 
 export { API_URL };

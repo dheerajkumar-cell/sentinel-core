@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { clearStoredToken } from "@/lib/api";
+import { NotificationBell } from "./NotificationBell";
 
 function BrandMark() {
   return (
@@ -59,6 +60,7 @@ export function AppHeader() {
           <span className="dot" />
           Session active
         </span>
+        <NotificationBell />
         <button type="button" className="btn-ghost" onClick={logout}>
           Sign out
         </button>

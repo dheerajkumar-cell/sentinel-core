@@ -1003,6 +1003,21 @@ input[type="file"]::file-selector-button {
   border-bottom: none;
 }
 
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 1.1rem;
+}
+
 /* ---------------------------------------------------------------------- */
 /* Modal                                                                  */
 /* ---------------------------------------------------------------------- */
@@ -1106,6 +1121,8 @@ input[type="file"]::file-selector-button {
 }
 
 .panels {
+  display: grid;
+  gap: 1.5rem;
   align-items: start;
 }
 
