@@ -29,6 +29,20 @@ def _filter_headers(headers: Iterable[tuple[str, str]]) -> dict[str, str]:
     return {k: v for k, v in headers if k.lower() not in _HOP_BY_HOP}
 
 
+_ANALYZE_TIMEOUT = httpx.Timeout(900.0, connect=5.0)
+
+
+def _request_timeout(method: str, path: str) -> httpx.Timeout | None:
+    normalized = path.rstrip("/")
+    if (
+        method.upper() == "POST"
+        and "/ai-analysis/scans/" in normalized
+        and normalized.endswith("/analyze")
+    ):
+        return _ANALYZE_TIMEOUT
+    return None
+
+
 async def proxy_request(
     *,
     client: httpx.AsyncClient,
@@ -53,11 +67,13 @@ async def proxy_request(
         headers["X-Correlation-ID"] = correlation_id
 
     try:
+        timeout = _request_timeout(request.method, upstream_path)
         upstream = await client.request(
             method=request.method,
             url=url,
             content=body if body else None,
             headers=headers,
+            **({"timeout": timeout} if timeout is not None else {}),
         )
     except httpx.RequestError as exc:
         logger.warning("upstream_unreachable", url=url, error=str(exc))

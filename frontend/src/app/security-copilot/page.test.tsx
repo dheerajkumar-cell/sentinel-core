@@ -20,9 +20,18 @@ vi.mock("@/lib/api", async (importOriginal) => {
     getCopilotSuggestions: vi.fn(),
     querySecurityCopilot: vi.fn(),
     listVulnerabilityScans: vi.fn().mockResolvedValue({
-      items: [],
-      total: 0,
-      limit: 25,
+      items: [
+        {
+          scan_id: "scan-1",
+          status: "completed",
+          progress: 100,
+          name: "perimeter-check",
+          target: "example.com",
+          created_at: "2026-08-31T00:00:00Z",
+        },
+      ],
+      total: 1,
+      limit: 50,
       offset: 0,
     }),
     listVulnerabilityFindings: vi.fn().mockResolvedValue({
@@ -88,14 +97,22 @@ describe("Security Copilot page", () => {
     vi.mocked(querySecurityCopilot).mockResolvedValue(response);
     render(<SecurityCopilotPage />);
 
+    const scanSelect = await screen.findByLabelText("Scan");
+    await waitFor(() =>
+      expect(scanSelect.querySelector('option[value="scan-1"]')).not.toBeNull()
+    );
+    fireEvent.change(scanSelect, { target: { value: "scan-1" } });
     fireEvent.click(
-      await screen.findByRole("button", { name: "What are my biggest risks?" })
+      screen.getByRole("button", { name: "What are my biggest risks?" })
     );
 
     await waitFor(() =>
       expect(querySecurityCopilot).toHaveBeenCalledWith(
         "token",
-        expect.objectContaining({ question: "What are my biggest risks?" })
+        expect.objectContaining({
+          question: "What are my biggest risks?",
+          scan_id: "scan-1",
+        })
       )
     );
     expect(await screen.findByText(response.turn.answer.answer)).toBeInTheDocument();

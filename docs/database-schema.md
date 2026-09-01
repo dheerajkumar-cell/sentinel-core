@@ -208,6 +208,7 @@ failure reason, cache-reuse flag, and timestamp.
 
 ## Notes
 
+- Vulnerability Intelligence `scan_jobs.input_payload` may include an optional analyst `name` used by AI Intelligence and Security Copilot scan pickers. Older jobs without a name fall back to target and timestamp.
 - Cross-schema FKs are avoided where services stay loosely coupled; soft UUID references are preferred.
 - Alembic migrations per service should `CREATE SCHEMA IF NOT EXISTS` before creating tables.
 - Default local credentials: user/db `sentinel` / password `sentinel_dev_password` (Compose only).

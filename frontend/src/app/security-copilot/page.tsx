@@ -49,8 +49,13 @@ export default function SecurityCopilotPage() {
     void getCopilotSuggestions(token)
       .then(setSuggestions)
       .catch(() => setSuggestions([]));
-    void listVulnerabilityScans(token, { status: "completed", limit: 25 })
-      .then((response) => setScans(response.items))
+    void listVulnerabilityScans(token, { status: "completed", limit: 50 })
+      .then((response) => {
+        setScans(response.items);
+        if (!initialScan && response.items.length === 1) {
+          setScanId(response.items[0].scan_id);
+        }
+      })
       .catch(() => setScans([]));
   }, [router]);
 
@@ -73,6 +78,10 @@ export default function SecurityCopilotPage() {
     }
     const trimmed = nextQuestion.trim();
     if (!trimmed) return;
+    if (!scanId.trim()) {
+      setError("Select a named scan before asking Copilot.");
+      return;
+    }
     setQuestion(trimmed);
     setLoading(true);
     setError(null);
@@ -105,9 +114,8 @@ export default function SecurityCopilotPage() {
         <div>
           <h1>Security Copilot</h1>
           <p className="muted">
-            Ask questions about your existing findings, assets, threat
-            intelligence, and scan results. Answers stay grounded in Sentinel
-            Core data.
+            Ask questions about one named scan. Answers stay grounded in that
+            scan&apos;s findings, assets, threat intelligence, and AI results.
           </p>
         </div>
       </div>
@@ -115,6 +123,36 @@ export default function SecurityCopilotPage() {
       <div className="copilot-workspace">
       <section className="card copilot-query-card">
         <form onSubmit={submit}>
+          <label>
+            Scan
+            <select
+              value={scanId}
+              onChange={(event) => {
+                setScanId(event.target.value);
+                const params = new URLSearchParams(window.location.search);
+                if (event.target.value) params.set("scan", event.target.value);
+                else params.delete("scan");
+                const query = params.toString();
+                window.history.replaceState(
+                  null,
+                  "",
+                  query ? `/security-copilot?${query}` : "/security-copilot"
+                );
+              }}
+              required
+            >
+              <option value="">Select a named scan</option>
+              {scans.map((scan) => (
+                <option value={scan.scan_id} key={scan.scan_id}>
+                  {scanOptionLabel(scan)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="muted small">
+            Answers use only findings and AI results from the selected scan.
+          </p>
+
           <label>
             Ask Sentinel Core
             <textarea
@@ -135,6 +173,7 @@ export default function SecurityCopilotPage() {
                   className="btn-ghost btn-small"
                   key={item.question}
                   onClick={() => void ask(item.question)}
+                  disabled={!scanId}
                 >
                   {item.question}
                 </button>
@@ -143,22 +182,8 @@ export default function SecurityCopilotPage() {
           ) : null}
 
           <details className="disclosure">
-            <summary>Optional data scope</summary>
+            <summary>Optional comparison and finding scope</summary>
             <div className="copilot-scope">
-              <label>
-                Scan
-                <select
-                  value={scanId}
-                  onChange={(event) => setScanId(event.target.value)}
-                >
-                  <option value="">Latest completed scan</option>
-                  {scans.map((scan) => (
-                    <option value={scan.scan_id} key={scan.scan_id}>
-                      {scanOptionLabel(scan)}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <label>
                 Baseline scan
                 <select
@@ -191,7 +216,11 @@ export default function SecurityCopilotPage() {
             </div>
           </details>
 
-          <button className="btn" type="submit" disabled={loading || !question.trim()}>
+          <button
+            className="btn"
+            type="submit"
+            disabled={loading || !question.trim() || !scanId.trim()}
+          >
             {loading ? "Retrieving grounded context…" : "Ask Security Copilot"}
           </button>
         </form>

@@ -210,6 +210,7 @@ export default function DiscoveryPage() {
   const [kind, setKind] = useState<TargetKind>("domain");
   const [value, setValue] = useState("");
   const [orgName, setOrgName] = useState("");
+  const [scanName, setScanName] = useState("");
   const [discoveryJobs, setDiscoveryJobs] = useState<DiscoveryJob[]>([]);
   const [intelligenceJobs, setIntelligenceJobs] = useState<IntelligenceJob[]>(
     []
@@ -484,7 +485,11 @@ export default function DiscoveryPage() {
           try {
             const accepted = await startVulnerabilityScanFromInfrastructure(
               token,
-              infraResult as Record<string, unknown>
+              infraResult as Record<string, unknown>,
+              {
+                name:
+                  scanName.trim() || orgName.trim() || value.trim() || undefined,
+              }
             );
             setVulnScan({
               scan_id: accepted.scan_id,
@@ -677,6 +682,14 @@ export default function DiscoveryPage() {
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
                 placeholder="Acme Corp"
+              />
+              <label htmlFor="scan-name">Scan name (optional)</label>
+              <input
+                id="scan-name"
+                value={scanName}
+                onChange={(e) => setScanName(e.target.value)}
+                placeholder="e.g. acme-weekly"
+                maxLength={255}
               />
             </>
           ) : null}

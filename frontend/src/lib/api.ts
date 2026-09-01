@@ -1059,6 +1059,7 @@ export type VulnScanStatus = {
   scan_id: string;
   status: string;
   progress: number;
+  name?: string | null;
   target?: string | null;
   target_kind?: string | null;
   source?: VulnScanSource;
@@ -1130,7 +1131,7 @@ export type VulnScanResults = {
 
 export async function startVulnerabilityScan(
   token: string,
-  input: { target: string; sync?: boolean }
+  input: { target: string; sync?: boolean; name?: string }
 ): Promise<VulnScanAccepted> {
   const res = await fetch(`${API_URL}/api/v1/vulnerability/scan`, {
     method: "POST",
@@ -1138,6 +1139,7 @@ export async function startVulnerabilityScan(
     body: JSON.stringify({
       target: input.target,
       sync: input.sync ?? false,
+      name: input.name?.trim() || undefined,
     }),
   });
   if (!res.ok) {
@@ -1155,11 +1157,12 @@ export async function startVulnerabilityScan(
 export async function startVulnerabilityScanCsv(
   token: string,
   file: File,
-  sync = false
+  opts?: { sync?: boolean; name?: string }
 ): Promise<VulnScanAccepted> {
   const form = new FormData();
   form.append("file", file);
-  form.append("sync", String(sync));
+  form.append("sync", String(opts?.sync ?? false));
+  if (opts?.name?.trim()) form.append("name", opts.name.trim());
   const res = await fetch(`${API_URL}/api/v1/vulnerability/scan`, {
     method: "POST",
     // Do not set Content-Type — the browser adds the multipart boundary.
@@ -1179,14 +1182,15 @@ export async function startVulnerabilityScanCsv(
 export async function startVulnerabilityScanFromInfrastructure(
   token: string,
   infrastructureResult: Record<string, unknown>,
-  sync = false
+  opts?: { sync?: boolean; name?: string }
 ): Promise<VulnScanAccepted> {
   const res = await fetch(`${API_URL}/api/v1/vulnerability/scan`, {
     method: "POST",
     headers: authHeaders(token),
     body: JSON.stringify({
       infrastructure_result: infrastructureResult,
-      sync,
+      sync: opts?.sync ?? false,
+      name: opts?.name?.trim() || undefined,
     }),
   });
   if (!res.ok) {
@@ -1637,6 +1641,7 @@ export async function listAiAnalyses(
     priority?: string;
     min_confidence?: number;
     status?: string;
+    scan_id?: string;
     limit?: number;
     offset?: number;
   }
@@ -1649,6 +1654,7 @@ export async function listAiAnalyses(
     params.set("min_confidence", String(opts.min_confidence));
   }
   if (opts?.status) params.set("status", opts.status);
+  if (opts?.scan_id) params.set("scan_id", opts.scan_id);
   params.set("limit", String(opts?.limit ?? 100));
   params.set("offset", String(opts?.offset ?? 0));
   const res = await fetch(
@@ -1711,7 +1717,7 @@ export async function listAiInsights(
 export async function getAiScanAnalysis(
   token: string,
   scanId: string
-): Promise<AiScanAnalysis> {
+): Promise<AiScanAnalysis | null> {
   const res = await fetch(
     `${API_URL}/api/v1/vulnerability/ai-analysis/scans/${scanId}/summary`,
     {
@@ -1720,8 +1726,31 @@ export async function getAiScanAnalysis(
       cache: "no-store",
     }
   );
+  if (res.status === 404) return null;
   if (!res.ok) {
     throw new Error(await parseError(res, "Failed to load AI scan summary"));
+  }
+  return res.json();
+}
+
+export async function analyzeAiScan(
+  token: string,
+  scanId: string
+): Promise<AiScanAnalysis> {
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/ai-analysis/scans/${scanId}/analyze`,
+    {
+      method: "POST",
+      headers: authHeaders(token),
+    }
+  );
+  if (res.status === 502) {
+    throw new Error(
+      "Analyse timed out waiting for the model. Wait a minute, then refresh — the scan summary may already be saved."
+    );
+  }
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to analyse scan"));
   }
   return res.json();
 }

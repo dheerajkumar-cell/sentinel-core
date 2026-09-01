@@ -55,5 +55,8 @@ export function scanOptionLabel(scan: VulnScanStatus): string {
     ? new Date(when).toLocaleString()
     : scan.scan_id.slice(0, 8);
   const target = scan.target?.trim() || "Scan";
-  return `${target} · ${date} · ${scan.status}`;
+  const name = scan.name?.trim();
+  return name
+    ? `${name} · ${target} · ${date}`
+    : `${target} · ${date} · ${scan.status}`;
 }

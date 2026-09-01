@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import {
@@ -15,6 +15,7 @@ import {
   riskScoreLabel,
 } from "@/components/FindingDetailCard";
 import {
+  analyzeAiScan,
   getAiAnalysis,
   getAiScanAnalysis,
   getStoredToken,
@@ -52,20 +53,23 @@ export default function AiAnalysisPage() {
   const [insightCategory, setInsightCategory] = useState("");
   const [insightImportance, setInsightImportance] = useState("");
   const [insightValidation, setInsightValidation] = useState("");
-  const [insightsLoading, setInsightsLoading] = useState(true);
+  const [insightsLoading, setInsightsLoading] = useState(false);
   const [selectedScanId, setSelectedScanId] = useState("");
   const [recentScans, setRecentScans] = useState<VulnScanStatus[]>([]);
+  const [scansLoading, setScansLoading] = useState(true);
   const [scanAnalysis, setScanAnalysis] = useState<AiScanAnalysis | null>(null);
   const [scanLoading, setScanLoading] = useState(false);
+  const [analysing, setAnalysing] = useState(false);
   const [detail, setDetail] = useState<AiAnalysisDetailResponse | null>(null);
   const [classification, setClassification] = useState("");
   const [severity, setSeverity] = useState("");
   const [priority, setPriority] = useState("");
   const [status, setStatus] = useState("");
   const [minConfidence, setMinConfidence] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const scanLoadGeneration = useRef(0);
 
   const load = useCallback(async () => {
     const token = getStoredToken();
@@ -73,11 +77,17 @@ export default function AiAnalysisPage() {
       router.replace("/");
       return;
     }
+    if (!selectedScanId) {
+      setData(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       setData(
         await listAiAnalyses(token, {
+          scan_id: selectedScanId,
           classification: classification || undefined,
           severity: severity || undefined,
           priority: priority || undefined,
@@ -92,7 +102,15 @@ export default function AiAnalysisPage() {
     } finally {
       setLoading(false);
     }
-  }, [classification, minConfidence, priority, router, severity, status]);
+  }, [
+    classification,
+    minConfidence,
+    priority,
+    router,
+    selectedScanId,
+    severity,
+    status,
+  ]);
 
   useEffect(() => {
     void load();
@@ -101,9 +119,15 @@ export default function AiAnalysisPage() {
   const loadInsights = useCallback(async () => {
     const token = getStoredToken();
     if (!token) return;
+    if (!selectedScanId) {
+      setInsights([]);
+      setInsightsLoading(false);
+      return;
+    }
     setInsightsLoading(true);
     try {
       const response = await listAiInsights(token, {
+        scan_id: selectedScanId,
         category: insightCategory || undefined,
         importance: insightImportance || undefined,
         requires_validation:
@@ -115,7 +139,7 @@ export default function AiAnalysisPage() {
     } finally {
       setInsightsLoading(false);
     }
-  }, [insightCategory, insightImportance, insightValidation]);
+  }, [insightCategory, insightImportance, insightValidation, selectedScanId]);
 
   useEffect(() => {
     void loadInsights();
@@ -123,20 +147,30 @@ export default function AiAnalysisPage() {
 
   useEffect(() => {
     const token = getStoredToken();
-    if (!token) return;
-    void listVulnerabilityScans(token, { status: "completed", limit: 25 })
-      .then((response) => setRecentScans(response.items))
-      .catch(() => setRecentScans([]));
-  }, []);
-
-  useEffect(() => {
-    const findingId = new URLSearchParams(window.location.search).get("finding");
-    if (findingId) {
-      setTab("findings");
-      void openDetail(findingId);
+    if (!token) {
+      router.replace("/");
+      return;
     }
+    const params = new URLSearchParams(window.location.search);
+    const requestedScan = params.get("scan") || "";
+    const findingId = params.get("finding");
+    if (findingId) setTab("findings");
+    setScansLoading(true);
+    void listVulnerabilityScans(token, { status: "completed", limit: 50 })
+      .then((response) => {
+        const items = response.items;
+        setRecentScans(items);
+        if (requestedScan && items.some((item) => item.scan_id === requestedScan)) {
+          setSelectedScanId(requestedScan);
+        } else if (items.length === 1) {
+          setSelectedScanId(items[0].scan_id);
+        }
+      })
+      .catch(() => setRecentScans([]))
+      .finally(() => setScansLoading(false));
+    if (findingId) void openDetail(findingId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- initial deep link only
-  }, []);
+  }, [router]);
 
   async function openDetail(findingId: string) {
     const token = getStoredToken();
@@ -160,20 +194,65 @@ export default function AiAnalysisPage() {
     );
   }
 
-  async function openScanSummary(scanId: string) {
+  function selectScan(scanId: string) {
     setSelectedScanId(scanId);
     setScanAnalysis(null);
-    if (!scanId) return;
+    setDetail(null);
+    const params = new URLSearchParams(window.location.search);
+    if (scanId) params.set("scan", scanId);
+    else params.delete("scan");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      query ? `/ai-analysis?${query}` : "/ai-analysis"
+    );
+  }
+
+  useEffect(() => {
+    if (!selectedScanId) {
+      setScanAnalysis(null);
+      return;
+    }
     const token = getStoredToken();
     if (!token) return;
+    const generation = ++scanLoadGeneration.current;
     setScanLoading(true);
+    void getAiScanAnalysis(token, selectedScanId)
+      .then((analysis) => {
+        if (generation === scanLoadGeneration.current) setScanAnalysis(analysis);
+      })
+      .catch((err) => {
+        if (generation === scanLoadGeneration.current) {
+          setScanAnalysis(null);
+          setError(
+            err instanceof Error ? err.message : "Failed to load scan summary"
+          );
+        }
+      })
+      .finally(() => {
+        if (generation === scanLoadGeneration.current) setScanLoading(false);
+      });
+  }, [selectedScanId]);
+
+  async function runAnalyse() {
+    const token = getStoredToken();
+    if (!token || !selectedScanId || analysing) return;
+    const generation = ++scanLoadGeneration.current;
+    setAnalysing(true);
     setError(null);
     try {
-      setScanAnalysis(await getAiScanAnalysis(token, scanId));
+      const analysis = await analyzeAiScan(token, selectedScanId);
+      if (generation !== scanLoadGeneration.current) return;
+      setScanAnalysis(analysis);
+      setTab("scan-summary");
+      await Promise.all([load(), loadInsights()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load scan summary");
+      if (generation === scanLoadGeneration.current) {
+        setError(err instanceof Error ? err.message : "Failed to analyse scan");
+      }
     } finally {
-      setScanLoading(false);
+      if (generation === scanLoadGeneration.current) setAnalysing(false);
     }
   }
 
@@ -188,15 +267,7 @@ export default function AiAnalysisPage() {
     ["Requires validation", overview?.requires_validation ?? 0],
     ["Average confidence", (overview?.average_confidence ?? 0).toFixed(2)],
   ];
-  const scanOptions = recentScans.length
-    ? recentScans
-    : Array.from(
-        new Set(
-          (data?.items || [])
-            .map(({ finding }) => finding.scan_id)
-            .filter((value): value is string => Boolean(value))
-        )
-      ).map((scanId) => ({ scan_id: scanId, status: "completed", progress: 100 }));
+  const selectedScan = recentScans.find((item) => item.scan_id === selectedScanId);
   const hasFilters = Boolean(
     classification || severity || priority || status || minConfidence
   );
@@ -216,12 +287,70 @@ export default function AiAnalysisPage() {
         <div>
           <h1>AI Intelligence</h1>
           <p className="muted">
-            Evidence-grounded finding analysis and scan-level security insights.
-            Deterministic scanner, threat-intelligence, and risk data remain unchanged.
+            Evidence-grounded finding analysis and scan-level security insights
+            for one named vulnerability scan. Deterministic scanner,
+            threat-intelligence, and risk data remain unchanged.
           </p>
         </div>
       </div>
 
+      <section className="card" style={{ marginBottom: "1.25rem" }}>
+        <div className="section-heading">
+          <label htmlFor="ai-scan" style={{ maxWidth: 640, flex: 1 }}>
+            Scan
+            <select
+              id="ai-scan"
+              value={selectedScanId}
+              onChange={(event) => selectScan(event.target.value)}
+              disabled={scansLoading || analysing}
+            >
+              <option value="">
+                {scansLoading ? "Loading scans…" : "Select a named scan"}
+              </option>
+              {recentScans.map((scan) => (
+                <option value={scan.scan_id} key={scan.scan_id}>
+                  {scanOptionLabel(scan)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="btn"
+            disabled={!selectedScanId || analysing}
+            onClick={() => void runAnalyse()}
+          >
+            {analysing
+              ? "Analysing…"
+              : scanAnalysis
+                ? "Re-analyse"
+                : "Analyse"}
+          </button>
+        </div>
+        <p className="muted small">
+          {analysing
+            ? "Calling the model for this scan. The summary is generated first and can take a few minutes."
+            : selectedScan
+              ? `AI Intelligence uses only findings from ${scanOptionLabel(selectedScan)}. Click Analyse to generate summaries and insights.`
+              : "Choose the scan you named when you started it, then click Analyse."}
+        </p>
+        {error ? <p className="error">{error}</p> : null}
+      </section>
+
+      {!selectedScanId ? (
+        <section className="card">
+          <p className="muted">
+            {scansLoading
+              ? "Loading completed vulnerability scans…"
+              : recentScans.length
+                ? "Select a scan to load AI Intelligence for that scan only."
+                : "No completed vulnerability scans yet. Run a named scan from Vulnerability Intelligence first."}
+          </p>
+        </section>
+      ) : null}
+
+      {selectedScanId ? (
+      <>
       <div className="tabs" aria-label="AI Intelligence sections">
         {(
           [
@@ -310,20 +439,6 @@ export default function AiAnalysisPage() {
       {tab === "scan-summary" ? (
       <section className="card">
         <h2 className="section-title">Scan Intelligence Summary</h2>
-        <label style={{ maxWidth: 520 }}>
-          Vulnerability scan
-          <select
-            value={selectedScanId}
-            onChange={(event) => void openScanSummary(event.target.value)}
-          >
-            <option value="">Select a scan</option>
-            {scanOptions.map((scan) => (
-              <option value={scan.scan_id} key={scan.scan_id}>
-                {scanOptionLabel(scan)}
-              </option>
-            ))}
-          </select>
-        </label>
         {scanLoading ? <p className="loading">Loading scan intelligence…</p> : null}
         <AiScanSummary analysis={scanAnalysis} />
       </section>
@@ -407,8 +522,7 @@ export default function AiAnalysisPage() {
         {error ? <p className="error">{error}</p> : null}
         {!loading && !error && !data?.items.length ? (
           <p className="muted">
-            No AI analyses match these filters. Run a scan with AI enabled to
-            populate this page.
+            No AI analyses match these filters for the selected scan.
           </p>
         ) : null}
 
@@ -483,6 +597,8 @@ export default function AiAnalysisPage() {
         ) : null}
         {detailLoading ? <p className="loading">Loading detail…</p> : null}
       </section>
+      ) : null}
+      </>
       ) : null}
 
       {detail ? (

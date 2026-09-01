@@ -8,7 +8,8 @@ export function AiScanSummary({
   if (!analysis) {
     return (
       <p className="muted">
-        Select a scan to view its executive and technical intelligence summary.
+        Select a scan and click Analyse to generate its executive and technical
+        intelligence summary.
       </p>
     );
   }
