@@ -12,12 +12,13 @@ build/
 
 # Virtual environments
 .venv/
-.venv-e2e/
-.venv-graph/
+.venv-*/
 venv/
-docs/.pipeline_e2e_report.json
 ENV/
 env/
+
+# Generated reports
+docs/.pipeline_e2e_report.json
 
 # Environment / secrets
 .env
@@ -27,8 +28,6 @@ env/
 
 # Node / Next.js
 node_modules/
-frontend/node_modules/
-frontend/.next/
 .next/
 npm-debug.log*
 yarn-error.log*

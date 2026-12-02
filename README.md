@@ -45,6 +45,19 @@ See [docs/architecture.md](docs/architecture.md) for workflow stages, events, se
 | redis | 6379 | Cache / sessions |
 | rabbitmq | 5672 / 15672 | Events + management UI |
 
+## Repository layout
+
+```
+services/            one folder per microservice (app/, alembic/, tests/, Dockerfile)
+packages/            sentinel_common — shared auth, DB, Redis, messaging, FastAPI factory
+frontend/            Next.js control plane
+infrastructure/      k8s/ raw manifests, helm/ chart
+scripts/             bootstrap, migrations, DB init, pipeline verifiers
+scripts/graphify/    code-graph dashboard + Gaussian space tooling (writes to graphify-out/)
+tests/e2e/           cross-service pipeline tests
+docs/                guides, architecture, schema, api-contracts/, assets/ (screenshots)
+```
+
 ## Getting started
 
 ### Prerequisites
@@ -111,9 +124,11 @@ Set `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`) — see `frontend/.e
 | `make logs` | Follow logs |
 | `make migrate` | Alembic all services |
 | `make seed` | Seed admin via auth-service |
-| `make test` | Common package tests + frontend build |
+| `make test` | Common package tests + frontend typecheck and tests |
+| `make lint` | Syntax-check common package and all services |
 | `make frontend` | Local Next.js dev server |
 | `make bootstrap` | Full local bring-up |
+| `make graph` | Refresh the graphify code graph + dashboard |
 
 ## Docs
 

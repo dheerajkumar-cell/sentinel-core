@@ -1,32 +1,25 @@
-.PHONY: help install common-install auth-install gateway-install migrate seed test lint \
-	up down logs ps build bootstrap frontend
+.PHONY: help install migrate seed test test-common test-frontend lint \
+	up down logs ps build bootstrap frontend graph
 
 PYTHON ?= python3
 PIP ?= pip3
 
 help:
 	@echo "Sentinel Core targets:"
-	@echo "  install          Install common + auth + gateway deps"
-	@echo "  common-install   Install sentinel_common (editable)"
-	@echo "  auth-install     Install auth-service requirements"
-	@echo "  gateway-install  Install api-gateway requirements"
-	@echo "  migrate          Run auth-service Alembic migrations"
+	@echo "  bootstrap        Full local bring-up (compose up, migrate, seed)"
+	@echo "  up / down        Docker compose up --build / down"
+	@echo "  logs / ps        Follow compose logs / list containers"
+	@echo "  build            Build all compose images"
+	@echo "  migrate          Run Alembic migrations for every service"
 	@echo "  seed             Seed roles and default admin user"
-	@echo "  test             Run sentinel_common unit tests"
-	@echo "  lint             Syntax-check Python packages"
-	@echo "  up / down / logs Docker compose helpers"
+	@echo "  install          Install root Python deps + sentinel_common (editable)"
+	@echo "  test             sentinel_common tests + frontend typecheck and tests"
+	@echo "  lint             Syntax-check sentinel_common and all services"
+	@echo "  frontend         Local Next.js dev server"
+	@echo "  graph            Refresh the graphify code graph and its dashboard"
 
-install: common-install auth-install gateway-install
-
-common-install:
-	$(PIP) install -e packages/sentinel_common
-
-auth-install:
-	$(PIP) install -r services/auth-service/requirements.txt
-	$(PIP) install -e packages/sentinel_common
-
-gateway-install:
-	$(PIP) install -r services/api-gateway/requirements.txt
+install:
+	$(PIP) install -r requirements.txt
 	$(PIP) install -e packages/sentinel_common
 
 migrate:
@@ -39,11 +32,16 @@ seed:
 	  cd services/auth-service && $(PYTHON) -m scripts.seed; \
 	fi
 
-test:
-	$(PYTHON) -m pytest packages/sentinel_common/tests -v
+test: test-common test-frontend
+
+test-common:
+	$(PYTHON) -m pytest packages/sentinel_common/tests -q
+
+test-frontend:
+	cd frontend && npm run typecheck && npm test
 
 lint:
-	$(PYTHON) -m compileall packages/sentinel_common/sentinel_common services/auth-service/app services/api-gateway/app
+	$(PYTHON) -m compileall -q packages/sentinel_common/sentinel_common services/*/app
 
 up:
 	docker compose up -d --build
@@ -61,7 +59,11 @@ build:
 	docker compose build
 
 bootstrap:
-	@if [ -f ./scripts/bootstrap.sh ]; then bash ./scripts/bootstrap.sh; else echo "scripts/bootstrap.sh not found"; fi
+	bash ./scripts/bootstrap.sh
 
 frontend:
-	@if [ -d frontend ]; then cd frontend && npm install && npm run dev; else echo "frontend/ not present"; fi
+	cd frontend && npm install && npm run dev
+
+graph:
+	graphify update .
+	$(PYTHON) scripts/graphify/build_graph_dashboard.py

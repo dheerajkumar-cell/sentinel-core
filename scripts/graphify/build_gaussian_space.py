@@ -10,8 +10,8 @@ Each area is then a Gaussian N(μ, Σ). Closeness is 2-Wasserstein distance
 (closed form for Gaussians). The HTML explorer is a graphify-style node
 view: service hubs plus top symbols, click for neighbours, search, zoom.
 
-    python3 scripts/build_gaussian_space.py
-    python3 scripts/build_graph_dashboard.py   # picks up the new view card
+    python3 scripts/graphify/build_gaussian_space.py
+    python3 scripts/graphify/build_graph_dashboard.py   # picks up the new view card
 
 Requires numpy (used for PCA / covariance / Wasserstein). Install with:
     python3 -m pip install numpy
@@ -611,91 +611,6 @@ def render_html(payload: dict[str, Any], project: str) -> str:
     )
 
 
-def _render_web_index(payload: dict[str, Any], project: str) -> str:
-    """Landing page for the standalone Gaussian web UI."""
-    closest = payload.get("closest_pairs") or []
-    near = ""
-    if closest:
-        top = closest[0]
-        near = (
-            f'{html.escape(str(top["a"]))} ↔ {html.escape(str(top["b"]))} '
-            f'(W2 {float(top["w2"]):.2f})'
-        )
-    graph = payload.get("graph") or {}
-    n_nodes = len(graph.get("nodes") or [])
-    n_links = len(graph.get("links") or [])
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>{html.escape(project)} — Code space</title>
-<style>
-  :root {{
-    --bg: #10181d; --panel: #152d36; --line: rgba(255,255,255,.07);
-    --text: #e8f2f6; --muted: #8aa4ae; --faint: #5e7680; --accent: #3da8d0; --accent-2: #00729c;
-  }}
-  * {{ box-sizing: border-box; }}
-  body {{
-    margin: 0; min-height: 100vh; color: var(--text);
-    font: 15px/1.5 "Segoe UI", "Helvetica Neue", Inter, Roboto, sans-serif;
-    background:
-      radial-gradient(900px 500px at 12% -10%, rgba(0,114,156,.28), transparent 50%),
-      var(--bg);
-  }}
-  .wrap {{ max-width: 760px; margin: 0 auto; padding: 72px 24px 80px; }}
-  .mark {{
-    width: 28px; height: 28px; border-radius: 8px; background: var(--accent-2);
-    box-shadow: 0 0 0 4px rgba(0,114,156,.22); margin-bottom: 22px;
-  }}
-  .kicker {{ color: var(--faint); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; margin: 0 0 10px; }}
-  h1 {{ margin: 0 0 12px; font-size: 34px; letter-spacing: -.03em; font-weight: 650; }}
-  p {{ color: var(--muted); max-width: 54ch; margin: 0 0 28px; }}
-  .stats {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }}
-  .stat {{ background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }}
-  .stat .l {{ color: var(--faint); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }}
-  .stat .v {{ font-size: 22px; font-weight: 650; margin-top: 4px; }}
-  a.go {{
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    padding: 18px 20px; border-radius: 14px; text-decoration: none; color: inherit;
-    background: var(--panel); border: 1px solid var(--line);
-  }}
-  a.go:hover {{ border-color: var(--accent-2); }}
-  a.go .t {{ font-size: 16px; font-weight: 650; }}
-  a.go .d {{ color: var(--muted); font-size: 13px; margin-top: 4px; }}
-  a.go .cta {{
-    flex: 0 0 auto; background: var(--accent-2); color: #f4fbff;
-    border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600;
-  }}
-  .foot {{ margin-top: 28px; color: var(--faint); font-size: 12px; }}
-  code {{ color: var(--accent); }}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <div class="mark"></div>
-  <p class="kicker">{html.escape(project)}</p>
-  <h1>See how the codebase sits together.</h1>
-  <p>Each service is a node in Wasserstein space. Click through imports, search symbols, and see which subsystems actually sit close.</p>
-  <div class="stats">
-    <div class="stat"><div class="l">Nodes</div><div class="v">{n_nodes:,}</div></div>
-    <div class="stat"><div class="l">Edges</div><div class="v">{n_links:,}</div></div>
-    <div class="stat"><div class="l">Services</div><div class="v">{payload.get("areas", 0)}</div></div>
-  </div>
-  <a class="go" href="gaussian-space.html">
-    <div>
-      <div class="t">Open the explorer</div>
-      <div class="d">{near or "Interactive map of services and hub symbols"}</div>
-    </div>
-    <span class="cta">Launch</span>
-  </a>
-  <p class="foot">Open these files directly, or run <code>python3 -m http.server 8090 -d web</code></p>
-</div>
-</body>
-</html>
-"""
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--graph", default="graphify-out/graph.json")
@@ -729,17 +644,11 @@ def main() -> int:
     html_path.parent.mkdir(parents=True, exist_ok=True)
     html_path.write_text(html_body)
 
-    web_dir = Path(__file__).resolve().parents[1] / "web"
-    web_dir.mkdir(parents=True, exist_ok=True)
-    web_html = web_dir / "gaussian-space.html"
-    web_html.write_text(html_body)
-    (web_dir / "index.html").write_text(_render_web_index(payload, args.project))
-
     serialisable = dict(payload)
     json_path.write_text(json.dumps(serialisable, indent=2))
 
     print(
-        f"wrote {html_path}, {web_html}, {web_dir / 'index.html'} — "
+        f"wrote {html_path}, {json_path} — "
         f"{payload['nodes_embedded']:,} symbols, {payload['areas']} Gaussians, "
         f"{payload['runtime_edges']} HTTP edges"
     )

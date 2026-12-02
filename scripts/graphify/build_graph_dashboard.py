@@ -10,7 +10,7 @@ most-connected symbols.
 Regenerate after the graph changes:
 
     graphify update .                          # refresh graph.json (local, no API cost)
-    python3 scripts/build_graph_dashboard.py    # refresh index.html
+    python3 scripts/graphify/build_graph_dashboard.py    # refresh index.html
     python -m http.server 8090 -d graphify-out # serve at http://localhost:8090
 """
 
@@ -75,8 +75,8 @@ CLI_EXAMPLES: list[tuple[str, str]] = [
     ("what breaks if this changes", 'graphify affected "Settings"'),
     ("the architectural hubs", "graphify god-nodes --top 15"),
     ("refresh after editing code (local, no API cost)", "graphify update ."),
-    ("rebuild this dashboard", "python3 scripts/build_graph_dashboard.py"),
-    ("Gaussian space (how close services sit)", "python3 scripts/build_gaussian_space.py"),
+    ("rebuild this dashboard", "python3 scripts/graphify/build_graph_dashboard.py"),
+    ("Gaussian space (how close services sit)", "python3 scripts/graphify/build_gaussian_space.py"),
     ("serve it over http", "python3 -m http.server 8090 -d graphify-out"),
 ]
 
@@ -318,7 +318,7 @@ def render(stats: dict[str, Any], project: str, existing: set[str]) -> str:
     Built from commit <code>{html.escape(str(stats["commit"])[:12])}</code>.
     Code was parsed locally — nothing left this machine.
     After changing code run <code>graphify update .</code> then
-    <code>python3 scripts/build_graph_dashboard.py</code> and reload.
+    <code>python3 scripts/graphify/build_graph_dashboard.py</code> and reload.
   </footer>
 
 </div>
