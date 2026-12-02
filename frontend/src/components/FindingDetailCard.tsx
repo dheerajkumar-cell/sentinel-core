@@ -134,6 +134,32 @@ export function FindingDetailCard({
         {finding.affected_port != null ? ` · port ${finding.affected_port}` : ""}
       </p>
 
+      {finding.version_match ? (
+        <>
+          <h3 className="section-title">Version match</h3>
+          <p className="muted">
+            {finding.version_match.verified_by_scanner
+              ? "A scanner independently confirmed this CVE; the version match corroborates it."
+              : "Inferred from the advertised product version only. No exploit check was run; backported patches can make this a false positive."}
+          </p>
+          <ul className="muted small">
+            <li>
+              Fingerprint:{" "}
+              <span className="mono">{finding.version_match.fingerprint}</span>{" "}
+              (from {finding.version_match.source})
+            </li>
+            <li>
+              Detected {finding.version_match.product}{" "}
+              <span className="mono">{finding.version_match.detected_version}</span>
+              ; affected {finding.version_match.affected_ranges.join(", ")}
+            </li>
+            {finding.version_match.conditions.map((c) => (
+              <li key={c}>Requires: {c}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
       <h3 className="section-title">Risk</h3>
       {!risk || risk.status === "unavailable" ? (
         <>

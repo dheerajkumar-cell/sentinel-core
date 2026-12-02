@@ -11,6 +11,11 @@ describe("pipelineJobs", () => {
     expect(sameScanTarget("evil.com", "example.com")).toBe(false);
   });
 
+  it("matches a URL scan target to its hostname", () => {
+    expect(sameScanTarget("https://vulnweb.com", "vulnweb.com")).toBe(true);
+    expect(sameScanTarget("https://vulnweb.com", "unosecur.com")).toBe(false);
+  });
+
   it("returns the newest matching job with a result", () => {
     const picked = latestMatchingJob(
       [

@@ -22,6 +22,7 @@ async def _on_startup(app: FastAPI) -> None:
     worker = ClassificationWorker(settings)
     worker.start()
     app.state.classification_worker = worker
+    await worker.reclaim_orphans()
     logger.info("asset_classification_started")
 
 

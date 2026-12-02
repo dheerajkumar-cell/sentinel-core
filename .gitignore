@@ -13,6 +13,7 @@ build/
 # Virtual environments
 .venv/
 .venv-e2e/
+.venv-graph/
 venv/
 docs/.pipeline_e2e_report.json
 ENV/
@@ -60,3 +61,6 @@ docker-compose.override.yml
 
 # OS
 Thumbs.db
+
+# Graphify knowledge graph output
+graphify-out/

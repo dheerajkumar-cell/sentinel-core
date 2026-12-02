@@ -21,6 +21,22 @@ class Settings(BaseSettings):
     dns_timeout_seconds: float = Field(
         default=3.0, validation_alias="AC_DNS_TIMEOUT_SECONDS"
     )
+    # In-flight DNS queries across the whole enrichment pass.
+    dns_concurrency: int = Field(default=32, ge=1, validation_alias="AC_DNS_CONCURRENCY")
+    # Hard ceiling for the enrichment pass; unreached hosts are classified
+    # from discovery data alone.
+    dns_max_seconds: float = Field(
+        default=45.0, ge=1.0, validation_alias="AC_DNS_MAX_SECONDS"
+    )
+    # Re-enqueue jobs left queued/running by a restart. Assumes a single
+    # replica (the in-memory queue is per process); turn off when running
+    # several replicas of this service.
+    reclaim_on_startup: bool = Field(
+        default=True, validation_alias="AC_RECLAIM_ON_STARTUP"
+    )
+    reclaim_max_age_seconds: int = Field(
+        default=6 * 3600, ge=60, validation_alias="AC_RECLAIM_MAX_AGE_SECONDS"
+    )
 
 
 @lru_cache

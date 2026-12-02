@@ -631,3 +631,158 @@ targets, or use external search.
 | real-model verification | Authenticated query `What are my biggest risks?` → deterministic `general_security_summary` plan → latest completed scan retrieval → compact context → Ollama `gemma3:4b` → validated `available` answer at confidence `0.85` with 3 valid scan/insight evidence references → conversation `986b5b57-74b3-4479-841c-65f552a367a3` / turn `78211d26-eabb-49a8-90df-3af22a46b43a` → PostgreSQL → gateway. The same context produced cached turn `49e55e5d-b981-444e-b56f-9f451a00d57f` with `reused=true` |
 | UI/runtime verification | Migration head is `006_ai_copilot`; backend readiness and `/security-copilot` both returned HTTP 200. Conversation GET returned the persisted turn. A live SQL-shaped question returned HTTP 400 before retrieval/model execution |
 | remaining blocker | **None for P13.** Answers remain limited to data present in Sentinel Core and the supported intent set. Sparse or absent historical scans, TI, asset alignment, or P12 outputs are reported as limitations rather than filled from model knowledge. External search, arbitrary SQL, autonomous remediation, training, and fine-tuning remain intentionally excluded |
+
+
+---
+
+## P14 — Deepened Nuclei/ZAP, Web Enumeration → VI Handoff, Authenticated Scanning
+
+**Status: IMPLEMENTED — PENDING LIVE VERIFICATION**
+
+Added 2026-09-09. Unit-tested (243 passed, including all P0-P13 tests
+unchanged) against the real plugin/schema/orchestrator/scope-gate code in
+an isolated Python 3.12 venv (`uv python install 3.12`) since this host's
+system Python is 3.10. **Not yet run against the built Docker image** —
+nuclei/zap/httpx binary behavior, the ZAP daemon REST flow, and a live
+login_flow should be confirmed there before this is called VERIFIED, the
+same bar every other row in this document uses.
+
+**Nuclei** (`nuclei_plugin.py` + new `nuclei_profiles.py`)
+- Template folders expanded from the original 4 (technologies,
+  misconfiguration, exposures, ssl) to 8 always-on
+  (+ exposed-panels, default-logins, takeovers, dns), plus 2 more
+  (cves, vulnerabilities) only when the scan explicitly opted into
+  active scanning.
+- Scans up to `VI_NUCLEI_MAX_URLS_PER_ASSET` (default 5) URLs per asset
+  instead of one canonical URL — includes in-scope API endpoints from a
+  Web Enumeration handoff, not just the asset's own discovered URLs.
+- A second pass runs `-tags <derived-tags>` across the full template
+  repository when technologies were fingerprinted upstream (httpx/
+  WhatWeb), so e.g. a WordPress host actually gets WordPress-specific
+  templates instead of only the small always-on folder set. Selection
+  logic lives in `nuclei_profiles.py` (pure, unit-tested in
+  `test_nuclei_profiles.py`).
+- `-H` custom headers injected from `Target.metadata["auth_headers"]`
+  when a scan carries credentials (see Authenticated scanning below).
+- Rate limit / concurrency / max-URLs are now `VI_NUCLEI_RATE_LIMIT`,
+  `VI_NUCLEI_CONCURRENCY`, `VI_NUCLEI_MAX_URLS_PER_ASSET` (config.py)
+  instead of hardcoded.
+
+**OWASP ZAP full active scan** (new `zap_active_plugin.py`, registered
+alongside the existing baseline-only `zap` plugin — both can run)
+- Drives a real ZAP daemon via its REST API: spider -> drain passive
+  queue -> active scan (actual attack rules, not baseline/`-quickurl`)
+  -> fetch alerts -> daemon torn down in `finally` regardless of outcome.
+- Double opt-in, both required: `VI_PLUGIN_ZAP_ACTIVE_ENABLED=true`
+  (operator, default **false**) AND `Target.metadata["active_scan"]`
+  (per-scan, only set when the caller passes `ScanRequest.active_scan:
+  true`). Either gate closed => plugin reports
+  `target_not_applicable`/skipped, same pattern as every other plugin.
+- Applies `auth_headers` via ZAP's Replacer API so the active scan uses
+  the same session as every other plugin for the asset.
+- `VI_ZAP_ACTIVE_TIMEOUT_SECONDS` (default 900) bounds the whole spider
+  + active-scan run; alerts gathered so far are still returned on
+  timeout rather than discarded.
+
+**Web Enumeration -> Vulnerability Intelligence handoff** (`ScanRequest.
+web_enum_result`, `scope_gate.py`, new `web_enum_handoff.py`)
+- `POST /api/v1/vulnerability/scan` accepts an optional `web_enum_result`
+  (a `WebEnumerationObject`) alongside `infrastructure_result`. Its
+  `api_endpoints[]` (previously discovered and then dropped — see the Web
+  Enumeration section above, "Out of scope: No automatic handoff to
+  Vulnerability Intelligence") are host-matched onto the corresponding
+  infrastructure asset (never cross-asset — an endpoint on
+  `evil.attacker.test` can never attach to `app.example.com`'s scan
+  surface) and folded into that asset's `Target.urls` /
+  `Target.metadata["api_endpoints"]`.
+- New `api_security` plugin (`api_security_plugin.py`) runs 4 read-only-
+  or-comparison checks per discovered endpoint: CORS misconfiguration
+  (reflects arbitrary Origin with credentials allowed), HTTP method
+  exposure (OPTIONS only — never actually invokes PUT/DELETE/PATCH),
+  missing-authentication (near-identical 2xx with/without the scan's
+  auth header — only runs when a credential is configured to compare
+  against), and verbose error/stack-trace disclosure from a single
+  malformed-but-non-mutating query string.
+- `CoverageReport.api` is now derived from real `scan_type="api"` plugin
+  runs instead of being hardcoded `not_scanned`.
+
+**Authenticated scanning** (new `auth_profile.py`, `auth_context.py`)
+- `ScanRequest.auth_profile` supports `static_header`, `static_cookie`,
+  or `login_flow` (one HTTP request; extracts a token/cookie from
+  `json_body` / `response_header` / `set_cookie` and injects it as a
+  bearer header, raw header, or cookie on every subsequent request).
+- **Credentials are never persisted.** `auth_profile` currently requires
+  `sync=true` — headers are resolved once in memory immediately before
+  scanning and are discarded when the request returns; only a redacted
+  descriptor (mode + header/cookie *names*, login URL — never values) is
+  written to `ScanJob.input_payload` for audit visibility. Async
+  (`sync=false`) authenticated scanning is intentionally not implemented
+  yet — it would need credential-at-rest encryption this pass didn't
+  build. `_reject_async_auth_profile` enforces this at the use-case
+  layer (422 at the API).
+- Resolution fails open (falls back to unauthenticated scanning, never
+  raises) on a broken login endpoint, logging a warning — matches this
+  codebase's existing failure-isolation posture elsewhere (TI, risk
+  engine). `ScanMetadata.authenticated` / `auth_status` and
+  `CoverageReport.authenticated` now reflect the real outcome instead of
+  the previous hardcoded `not_configured`.
+- Headers are threaded through `Target.metadata["auth_headers"]` to
+  nuclei, zap_active, and api_security; `redact_secrets()` remains a
+  defense-in-depth backstop but header values are never intentionally
+  written into `Finding.evidence`, raw scanner blobs, or logs.
+
+**Not done in this pass (documented, not silently skipped)**
+- CSV-upload (`multipart/form-data`) scan start does not yet accept
+  `active_scan` / `auth_profile` form fields — only the JSON `target`,
+  `csv_path`, and `infrastructure_result` paths do.
+- Async (queued) authenticated scanning — see above.
+- No Dockerfile changes were needed (nuclei/zap/httpx binaries and
+  templates were already baked in); this is pure application-layer code.
+
+**Tests added**: `test_nuclei_profiles.py`, `test_nuclei_execute.py`,
+`test_auth_profile.py`, `test_auth_context.py`,
+`test_api_security_plugin.py`, `test_zap_active_plugin.py`, plus
+extensions to `test_scope_gate.py` and a message-text fix in
+`test_coverage.py` (the "no API scanner enabled in MVP" recommendation
+text changed since API scanning is real now).
+
+
+---
+
+## P15 — Pipeline reliability: classification stalls, orphaned jobs, timeout retries
+
+**Status: IMPLEMENTED — PENDING LIVE VERIFICATION**
+
+Added 2026-11-13. Unit-tested in an isolated Python 3.12 venv
+(asset-classification 16 passed, infrastructure-discovery 65 passed,
+vulnerability-intelligence 251 passed) and the frontend suite in a clean
+install (22 passed, `next build` OK). Not yet run against the Docker stack;
+the reclaim SQL in particular has only been exercised against a fake session.
+
+- **Classification DNS enrichment** (`asset-classification/.../dns/resolver.py`)
+  was fully serial: 7 record types x up to 200 hosts x a 3s ceiling. It now
+  runs concurrently (`AC_DNS_CONCURRENCY`, default 32 in-flight queries) under
+  a hard ceiling (`AC_DNS_MAX_SECONDS`, default 45). Hosts not reached in
+  time are classified from discovery data alone.
+- **Orphaned jobs.** `ClassificationWorker.reclaim_orphans()` and
+  `InfrastructureWorker.reclaim_orphans()` run once at startup and re-enqueue
+  jobs left `queued`/`running`; jobs older than `*_RECLAIM_MAX_AGE_SECONDS`
+  (6h) are marked failed (`worker_interrupted`). Assumes one replica per
+  service; set `AC_RECLAIM_ON_STARTUP=false` / `ID_RECLAIM_ON_STARTUP=false`
+  when running several.
+- **Timeout retries.** The VI orchestrator no longer retries a plugin that
+  timed out (`VI_PLUGIN_RETRY_ON_TIMEOUT`, default false); transient failures
+  still retry. Output a scanner produced before its cut-off is now normalized
+  instead of discarded (status stays `partial`).
+- **Asset Scan UI.** A classification job still queued/running when polling
+  ends is reported as still running, not as "Classification failed". The
+  poll window is 5 minutes (was 2).
+- **Compose.** `VI_NUCLEI_TECH_PASS_ENABLED`, `VI_NUCLEI_MAX_URLS_PER_ASSET`,
+  `VI_PLUGIN_RETRY_ON_TIMEOUT`, `AC_DNS_CONCURRENCY` and `AC_DNS_MAX_SECONDS`
+  are now passed through to the containers. Before this, the two
+  `VI_NUCLEI_*` values in `.env` were never reaching the VI container.
+
+**Known gaps:** classification and infrastructure jobs commit only at the end
+of a run, so their status/progress stays `queued`/0 while they work; the
+Asset Scan pipeline is still driven from the browser; queues are still
+in-memory (reclaim covers restarts, not multi-replica).

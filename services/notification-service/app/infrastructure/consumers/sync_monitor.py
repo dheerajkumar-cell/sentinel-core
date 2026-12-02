@@ -26,7 +26,7 @@ from sentinel_common.messaging import MessageBus, RK_NOTIFICATION_SEND
 logger = get_logger(__name__)
 
 # Configurable thresholds
-STALE_SCAN_MINUTES = 30  # Scans running longer than this are stale
+STALE_SCAN_MINUTES = 20  # No heartbeat / updated_at for this long = actually stuck
 CHECK_INTERVAL_SECONDS = 120  # How often to run checks
 SERVICE_TIMEOUT = 5.0  # HTTP timeout for health checks
 
@@ -110,10 +110,10 @@ class SyncMonitor:
                 result = await session.execute(
                     text(
                         """
-                        SELECT id, target, status, current_stage, started_at, created_at
+                        SELECT id, target, status, current_stage, started_at, created_at, updated_at
                         FROM orchestrator.scan_jobs
                         WHERE status IN ('running', 'queued')
-                          AND COALESCE(started_at, created_at) < :cutoff
+                          AND updated_at < :cutoff
                         LIMIT 20
                         """
                     ),

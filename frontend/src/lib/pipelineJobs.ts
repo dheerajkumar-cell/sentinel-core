@@ -1,7 +1,15 @@
 /** Match Asset Scan pipeline jobs that share a target. */
 
 export function normalizeScanTarget(value?: string | null): string {
-  return (value || "").trim().toLowerCase().replace(/\.$/, "");
+  let valueNormalized = (value || "").trim().toLowerCase().replace(/\.$/, "");
+  if (/^[a-z][a-z0-9+.-]*:\/\//.test(valueNormalized)) {
+    try {
+      valueNormalized = new URL(valueNormalized).hostname.replace(/\.$/, "");
+    } catch {
+      /* keep the trimmed input */
+    }
+  }
+  return valueNormalized;
 }
 
 export function sameScanTarget(

@@ -11,7 +11,7 @@ All service URLs come from sentinel_common.config.Settings.
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Optional
+from typing import Any, Awaitable, Callable, Optional
 from uuid import UUID
 
 import httpx
@@ -23,7 +23,10 @@ logger = get_logger(__name__)
 
 TERMINAL_STATUSES = {"completed", "failed", "partial", "cancelled"}
 POLL_INTERVAL = 3  # seconds
-MAX_POLL_ATTEMPTS = 200  # ~10 minutes
+MAX_POLL_ATTEMPTS = 600  # ~30 minutes for discovery / infra stages
+VI_POLL_ATTEMPTS = 1200  # ~60 minutes — bulk vuln jobs run longer
+
+ProgressCallback = Callable[[], Awaitable[None] | None]
 
 
 def _service_token(scan_id: str) -> str:
@@ -56,9 +59,12 @@ async def _poll_job(
     url: str,
     headers: dict[str, str],
     stage_name: str,
+    *,
+    max_attempts: int = MAX_POLL_ATTEMPTS,
+    on_progress: Optional[ProgressCallback] = None,
 ) -> dict[str, Any]:
     """Poll a job endpoint until it reaches a terminal status."""
-    for attempt in range(MAX_POLL_ATTEMPTS):
+    for attempt in range(max_attempts):
         res = await client.get(url, headers=headers)
         res.raise_for_status()
         job = res.json()
@@ -71,6 +77,10 @@ async def _poll_job(
             progress=progress,
             attempt=attempt,
         )
+        if on_progress is not None:
+            maybe = on_progress()
+            if hasattr(maybe, "__await__"):
+                await maybe  # type: ignore[misc]
         if status in TERMINAL_STATUSES:
             return job
         await asyncio.sleep(POLL_INTERVAL)
@@ -91,6 +101,7 @@ class PipelineClient:
         target: str,
         kind: str = "domain",
         organization_name: Optional[str] = None,
+        on_progress: Optional[ProgressCallback] = None,
     ) -> dict[str, Any]:
         """Stage 1: Target Intelligence → returns intelligence profile."""
         base = self._settings.intelligence_service_url.rstrip("/")
@@ -123,6 +134,7 @@ class PipelineClient:
                 f"{base}/api/v1/intelligence/jobs/{job_id}",
                 hdrs,
                 "target_intelligence",
+                on_progress=on_progress,
             )
 
             if job.get("status") == "failed":
@@ -145,6 +157,7 @@ class PipelineClient:
         target: str,
         kind: str = "domain",
         organization_name: Optional[str] = None,
+        on_progress: Optional[ProgressCallback] = None,
     ) -> dict[str, Any]:
         """Stage 2: Asset Discovery → returns discovery result."""
         base = self._settings.discovery_service_url.rstrip("/")
@@ -176,6 +189,7 @@ class PipelineClient:
                 f"{base}/api/v1/discovery/jobs/{job_id}",
                 hdrs,
                 "asset_discovery",
+                on_progress=on_progress,
             )
 
             if job.get("status") == "failed":
@@ -199,6 +213,7 @@ class PipelineClient:
         organization_name: Optional[str] = None,
         discovery_result: dict[str, Any],
         intelligence_profile: Optional[dict[str, Any]] = None,
+        on_progress: Optional[ProgressCallback] = None,
     ) -> dict[str, Any]:
         """Stage 3: Asset Classification → returns classification result."""
         base = self._settings.classification_service_url.rstrip("/")
@@ -233,6 +248,7 @@ class PipelineClient:
                 f"{base}/api/v1/classification/jobs/{job_id}",
                 hdrs,
                 "asset_classification",
+                on_progress=on_progress,
             )
 
             if job.get("status") == "failed":
@@ -257,6 +273,7 @@ class PipelineClient:
         classification_result: dict[str, Any],
         discovery_result: Optional[dict[str, Any]] = None,
         intelligence_profile: Optional[dict[str, Any]] = None,
+        on_progress: Optional[ProgressCallback] = None,
     ) -> dict[str, Any]:
         """Stage 4: Infrastructure Discovery → returns infra report."""
         base = self._settings.infrastructure_service_url.rstrip("/")
@@ -293,6 +310,7 @@ class PipelineClient:
                 f"{base}/api/v1/infrastructure/jobs/{job_id}",
                 hdrs,
                 "infrastructure_discovery",
+                on_progress=on_progress,
             )
 
             if job.get("status") == "failed":
@@ -313,6 +331,7 @@ class PipelineClient:
         scan_id: str,
         target: str,
         hosts: Optional[list[str]] = None,
+        on_progress: Optional[ProgressCallback] = None,
     ) -> dict[str, Any]:
         """Stage 5: Web Enumeration → returns web enum result."""
         base = self._settings.web_enum_service_url.rstrip("/")
@@ -342,6 +361,7 @@ class PipelineClient:
                 f"{base}/api/v1/web-enum/jobs/{job_id}",
                 hdrs,
                 "web_enumeration",
+                on_progress=on_progress,
             )
 
             if job.get("status") == "failed":
@@ -361,6 +381,7 @@ class PipelineClient:
         *,
         scan_id: str,
         infrastructure_result: dict[str, Any],
+        on_progress: Optional[ProgressCallback] = None,
     ) -> dict[str, Any]:
         """Stage 6: Vulnerability Intelligence → returns VI result."""
         base = self._settings.vulnerability_service_url.rstrip("/")
@@ -386,7 +407,7 @@ class PipelineClient:
             )
 
             # Poll the VI scan
-            for attempt in range(MAX_POLL_ATTEMPTS):
+            for attempt in range(VI_POLL_ATTEMPTS):
                 status_res = await client.get(
                     f"{base}/api/v1/vulnerability/scan/{vi_scan_id}",
                     headers=hdrs,
@@ -400,6 +421,10 @@ class PipelineClient:
                     status=vi_status,
                     attempt=attempt,
                 )
+                if on_progress is not None:
+                    maybe = on_progress()
+                    if hasattr(maybe, "__await__"):
+                        await maybe  # type: ignore[misc]
                 if vi_status in TERMINAL_STATUSES:
                     break
                 await asyncio.sleep(POLL_INTERVAL)

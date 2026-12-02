@@ -118,6 +118,7 @@ Set `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`) — see `frontend/.e
 ## Docs
 
 - [How it works](docs/HOW_IT_WORKS.md) — start here after a pull
+- [Deployment](docs/DEPLOYMENT.md) — production Compose, TLS proxy, Kubernetes/Helm, backups
 - [Architecture](docs/architecture.md)
 - [Database schema](docs/database-schema.md)
 - [API contracts](docs/api-contracts/README.md)

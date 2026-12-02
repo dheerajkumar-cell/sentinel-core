@@ -25,6 +25,7 @@ async def _on_startup(app: FastAPI) -> None:
     worker = InfrastructureWorker(settings)
     worker.start()
     app.state.infrastructure_worker = worker
+    await worker.reclaim_orphans()
     logger.info("infrastructure_discovery_started")
 
 

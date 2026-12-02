@@ -11,6 +11,14 @@ class Settings(BaseSettings):
     service_port: int = Field(default=8009, alias="SERVICE_PORT")
 
     worker_concurrency: int = Field(default=4, validation_alias="ID_WORKER_CONCURRENCY")
+    # Re-enqueue jobs left queued/running by a restart. Assumes a single
+    # replica (the in-memory queue is per process).
+    reclaim_on_startup: bool = Field(
+        default=True, validation_alias="ID_RECLAIM_ON_STARTUP"
+    )
+    reclaim_max_age_seconds: int = Field(
+        default=6 * 3600, ge=60, validation_alias="ID_RECLAIM_MAX_AGE_SECONDS"
+    )
     asset_concurrency: int = Field(default=4, validation_alias="ID_ASSET_CONCURRENCY")
     plugin_timeout_seconds: float = Field(
         default=180.0, validation_alias="ID_PLUGIN_TIMEOUT_SECONDS"

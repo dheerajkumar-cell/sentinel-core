@@ -56,6 +56,8 @@ Creating a scan (or a due schedule) writes a row in `orchestrator.scan_jobs` and
 
 Non-critical stage failures are logged and the pipeline continues with whatever it has. If there is no infrastructure result, vulnerability is skipped and the scan is marked failed. When it finishes it publishes `scan.completed`, `finding.created` (per finding), and `notification.send`.
 
+While a stage is polling, the worker heartbeats `updated_at`. Jobs that sit in `queued`/`running` with **no heartbeat for 20 minutes** (worker crash, lost message) are marked `failed` (`stale_or_interrupted`). A scan that has been running for an hour but is still progressing is **not** stale. You can also **Cancel** a queued/running scan on the Scans page.
+
 ---
 
 ## The asset pipeline (what each stage actually does)
@@ -131,6 +133,8 @@ Infrastructure Summary:
 
 - **Vuln Intel** consumes infrastructure results (or a CSV). It plans scanners per asset. Empty plans are common for dead compute names that never had HTTP/ports.
 - Bulk jobs skip ZAP when there are many assets (`VI_PLUGIN_ZAP_MAX_ASSETS`). Hostname web-probe is not repeated if already attempted.
+- **Version → KEV matching** (`VI_VERSION_MATCH_ENABLED`) compares fingerprinted product versions (Nmap version, `Server` / `X-Powered-By` / `X-Jenkins` headers, detected technologies) against a curated rule table of KEV-listed CVEs (`version_rules.py`). Matches are `scanner=version_match` findings carrying a `version_match` block, with lower confidence and a backport caveat. They count as verified only when a real scanner reports the same CVE and the correlator merges the two.
+- **Attack-surface analysis** (`VI_ATTACK_SURFACE_ENABLED`) runs after risk scoring and stores `attack_surface` on the scan result: per-asset exposure scores, rule-based attack paths mapped to MITRE ATT&CK techniques (every step cites finding IDs or discovered services), ranked priorities, and limitations. It is fully deterministic; no LLM is involved. `GET /api/v1/vulnerability/scan/{scan_id}/attack-surface` returns it, computing it on demand for older scans (without version matching).
 - **AI Intelligence** analyzes a **completed** scan on demand (not a live scanner).
 - **Security Copilot** answers questions using stored scan/finding context.
 - Combined CSV/PDF reports are built in the frontend from the JSON the pipeline already stored.

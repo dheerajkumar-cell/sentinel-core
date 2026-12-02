@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { AttackSurfacePanel } from "@/components/AttackSurfacePanel";
 import {
   FindingDetailCard,
   KevCell,
@@ -76,6 +77,17 @@ export function VulnScanPanel({
   const selectedFinding =
     allFindings.find((f) => f.finding_id === selectedFindingId) || null;
 
+  const findingTitleById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const f of allFindings) map.set(f.finding_id, f.title);
+    return map;
+  }, [allFindings]);
+
+  const inlineAttackSurface =
+    results?.vulnerability_intelligence?.attack_surface ||
+    scan.result?.attack_surface ||
+    null;
+
   const assetLabelById = useMemo(() => {
     const map = new Map<string, string>();
     for (const a of assets) {
@@ -102,6 +114,16 @@ export function VulnScanPanel({
       <div className="scan-summary">
         <div>
           <span className={`badge status-${scan.status}`}>{scan.status}</span>
+          <span
+            className={scan.active_scan ? "badge status-active" : "badge"}
+            title={
+              scan.active_scan
+                ? "Nuclei CVE/vulnerability templates and active probes were allowed"
+                : "Passive checks only; CVE exploit templates did not run"
+            }
+          >
+            {scan.active_scan ? "active scan" : "passive scan"}
+          </span>
           <strong>{Math.round((scan.progress || 0) * 100)}% complete</strong>
         </div>
         <div className="muted small mono">{scan.scan_id}</div>
@@ -129,6 +151,10 @@ export function VulnScanPanel({
           {typeof scan.assets_scanned === "number" && scan.assets_scanned > 0
             ? ` · ${scan.assets_scanned} scanned`
             : ""}
+          {typeof scan.assets_skipped_no_plan === "number" &&
+          scan.assets_skipped_no_plan > 0
+            ? ` · ${scan.assets_skipped_no_plan} skipped (no scan surface)`
+            : ""}
         </p>
       ) : null}
 
@@ -149,6 +175,24 @@ export function VulnScanPanel({
           {scan.status === "running" && !(scan.assets_scanned ?? 0)
             ? " · scanners are active; progress advances when an asset finishes"
             : ""}
+        </p>
+      ) : null}
+
+      {scan.scanner_tasks_total ? (
+        <p className="muted">
+          Scanner tasks: {scan.scanner_tasks_completed ?? 0} /{" "}
+          {scan.scanner_tasks_total}
+        </p>
+      ) : null}
+
+      {scan.status === "completed" && scan.ai_status ? (
+        <p className="muted">
+          AI analysis:{" "}
+          {scan.ai_status === "queued"
+            ? "queued — scanner results are ready"
+            : scan.ai_status === "running"
+              ? "running — scanner results are ready"
+              : scan.ai_status}
         </p>
       ) : null}
 
@@ -302,6 +346,19 @@ export function VulnScanPanel({
         </details>
       ) : null}
 
+      {scan.scan_id ? (
+        <AttackSurfacePanel
+          scanId={scan.scan_id}
+          status={scan.status}
+          inline={inlineAttackSurface}
+          findingTitle={(id) => findingTitleById.get(id)}
+          onSelectFinding={(id) => {
+            setSeverityFilter("all");
+            setSelectedFindingId(id);
+          }}
+        />
+      ) : null}
+
       <div
         style={{
           display: "flex",
@@ -401,6 +458,23 @@ export function VulnScanPanel({
                         {f.affected_port != null ? ` · port ${f.affected_port}` : ""}
                         {cwe ? ` · ${cwe}` : ""}
                         {f.cvss != null ? ` · CVSS ${f.cvss}` : ""}
+                        {f.version_match ? (
+                          <>
+                            {" · "}
+                            <span
+                              className={
+                                f.version_match.verified_by_scanner
+                                  ? "badge status-failed"
+                                  : "badge status-queued"
+                              }
+                              title={`Fingerprint: ${f.version_match.fingerprint}`}
+                            >
+                              {f.version_match.verified_by_scanner
+                                ? "version match · confirmed"
+                                : "version match"}
+                            </span>
+                          </>
+                        ) : null}
                       </div>
                       {refs.length ? (
                         <div className="muted small">

@@ -16,9 +16,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 from uuid import UUID
+
+from sqlalchemy import select
 
 from app.application.services.pipeline_client import PipelineClient
 from app.domain.entities.scan_job import ScanStage, ScanStatus
@@ -34,6 +36,9 @@ from sentinel_common.messaging import (
 )
 
 logger = get_logger(__name__)
+
+STALE_AFTER_SECONDS = 20 * 60
+RECLAIM_INTERVAL_SECONDS = 60
 
 
 def _detect_kind(target: str) -> str:
@@ -61,9 +66,15 @@ class PipelineWorker:
         self._bus = message_bus
         self._client = PipelineClient(settings)
         self._task: Optional[asyncio.Task] = None
+        self._reclaim_task: Optional[asyncio.Task] = None
+        self._in_flight: set[str] = set()
 
     def start(self) -> None:
         """Start consuming scan.requested messages."""
+        if self._reclaim_task is None or self._reclaim_task.done():
+            self._reclaim_task = asyncio.create_task(
+                self._reclaim_loop(), name="pipeline-reclaim"
+            )
         if self._bus is None or not self._bus.connected:
             logger.warning("pipeline_worker_skipped_no_broker")
             return
@@ -72,6 +83,13 @@ class PipelineWorker:
             logger.info("pipeline_worker_started")
 
     async def stop(self) -> None:
+        if self._reclaim_task is not None:
+            self._reclaim_task.cancel()
+            try:
+                await self._reclaim_task
+            except asyncio.CancelledError:
+                pass
+            self._reclaim_task = None
         if self._task is not None:
             self._task.cancel()
             try:
@@ -80,6 +98,54 @@ class PipelineWorker:
                 pass
             self._task = None
         logger.info("pipeline_worker_stopped")
+
+    async def _reclaim_loop(self) -> None:
+        while True:
+            try:
+                await self._reclaim_stale_scans()
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.warning("pipeline_reclaim_failed", error=str(exc))
+            await asyncio.sleep(RECLAIM_INTERVAL_SECONDS)
+
+    async def _reclaim_stale_scans(self) -> None:
+        """Fail queued/running scans that have not been heartbeated."""
+        cutoff = datetime.now(timezone.utc) - timedelta(seconds=STALE_AFTER_SECONDS)
+        reclaimed: list[ScanJobModel] = []
+        factory = get_session_factory()
+        async with factory() as session:
+            stmt = select(ScanJobModel).where(
+                ScanJobModel.status.in_(["running", "queued"]),
+                ScanJobModel.updated_at < cutoff,
+            )
+            rows = list((await session.execute(stmt)).scalars().all())
+            now = datetime.now(timezone.utc)
+            for row in rows:
+                if str(row.id) in self._in_flight:
+                    continue
+                row.status = ScanStatus.FAILED.value
+                row.error_message = "stale_or_interrupted"
+                row.completed_at = now
+                row.updated_at = now
+                reclaimed.append(row)
+            if reclaimed:
+                await session.commit()
+        for row in reclaimed:
+            logger.warning(
+                "pipeline_stale_scan_reclaimed",
+                scan_id=str(row.id),
+                target=row.target,
+            )
+            await self._publish_event(
+                RK_SCAN_COMPLETED,
+                {
+                    "scan_id": str(row.id),
+                    "target": row.target,
+                    "status": "failed",
+                    "error_message": "stale_or_interrupted",
+                },
+            )
 
     async def _consume(self) -> None:
         """Subscribe to scan.requested and dispatch."""
@@ -110,7 +176,28 @@ class PipelineWorker:
             return
 
         logger.info("pipeline_run_start", scan_id=scan_id, target=payload.get("target"))
-        await self._run_pipeline(scan_id, payload)
+        self._in_flight.add(scan_id)
+        try:
+            await self._run_pipeline(scan_id, payload)
+        except Exception as exc:
+            logger.error("pipeline_run_crashed", scan_id=scan_id, error=str(exc))
+            await self._update_scan(
+                scan_id,
+                status=ScanStatus.FAILED,
+                error_message=str(exc)[:800],
+                completed_at=datetime.now(timezone.utc),
+            )
+            await self._publish_event(
+                RK_SCAN_COMPLETED,
+                {
+                    "scan_id": scan_id,
+                    "target": payload.get("target", ""),
+                    "status": "failed",
+                    "error_message": str(exc)[:800],
+                },
+            )
+        finally:
+            self._in_flight.discard(scan_id)
 
     async def _update_scan(
         self,
@@ -144,7 +231,12 @@ class PipelineWorker:
                 existing = dict(row.meta or {})
                 existing.update(metadata_update)
                 row.meta = existing
+            row.updated_at = datetime.now(timezone.utc)
             await session.commit()
+
+    async def _heartbeat(self, scan_id: str) -> None:
+        """Touch updated_at so long-running stages are not treated as stale."""
+        await self._update_scan(scan_id)
 
     async def _publish_event(self, routing_key: str, payload: dict[str, Any]) -> None:
         """Publish an event to RabbitMQ."""
@@ -175,6 +267,7 @@ class PipelineWorker:
 
         stage_results: dict[str, Any] = {}
         failed = False
+        heartbeat = lambda: self._heartbeat(scan_id)
 
         # ── Stage 1: Target Intelligence ──────────────────────────────
         try:
@@ -184,6 +277,7 @@ class PipelineWorker:
                 target=target,
                 kind=kind,
                 organization_name=org_name,
+                on_progress=heartbeat,
             )
             stage_results["intelligence_profile"] = profile
             logger.info("pipeline_ti_done", scan_id=scan_id)
@@ -198,6 +292,7 @@ class PipelineWorker:
                 target=target,
                 kind=kind,
                 organization_name=org_name,
+                on_progress=heartbeat,
             )
             stage_results["discovery_result"] = discovery_result
             logger.info("pipeline_ad_done", scan_id=scan_id)
@@ -216,6 +311,7 @@ class PipelineWorker:
                     organization_name=org_name,
                     discovery_result=stage_results["discovery_result"],
                     intelligence_profile=stage_results.get("intelligence_profile"),
+                    on_progress=heartbeat,
                 )
                 stage_results["classification_result"] = classification_result
                 logger.info("pipeline_ac_done", scan_id=scan_id)
@@ -238,6 +334,7 @@ class PipelineWorker:
                     classification_result=stage_results["classification_result"],
                     discovery_result=stage_results.get("discovery_result"),
                     intelligence_profile=stage_results.get("intelligence_profile"),
+                    on_progress=heartbeat,
                 )
                 stage_results["infrastructure_result"] = infra_result
                 logger.info("pipeline_id_done", scan_id=scan_id)
@@ -256,6 +353,7 @@ class PipelineWorker:
                     scan_id=scan_id,
                     target=target,
                     hosts=hosts_for_we,
+                    on_progress=heartbeat,
                 )
                 stage_results["web_enum_result"] = we_result
                 logger.info("pipeline_we_done", scan_id=scan_id)
@@ -273,6 +371,7 @@ class PipelineWorker:
                 vi_result = await self._client.run_vulnerability_intelligence(
                     scan_id=scan_id,
                     infrastructure_result=stage_results["infrastructure_result"],
+                    on_progress=heartbeat,
                 )
                 stage_results["vulnerability_result"] = vi_result
                 logger.info("pipeline_vi_done", scan_id=scan_id)

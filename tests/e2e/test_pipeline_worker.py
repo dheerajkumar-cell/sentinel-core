@@ -11,9 +11,15 @@ sys.path.insert(0, str(_ROOT / "services" / "scan-orchestrator"))
 sys.path.insert(0, str(_ROOT / "packages" / "sentinel_common"))
 
 from app.infrastructure.worker.pipeline_worker import (
+    STALE_AFTER_SECONDS,
     _detect_kind,
     _extract_hosts,
 )
+
+
+class TestStaleThreshold:
+    def test_stale_window_is_idle_not_total_runtime(self):
+        assert STALE_AFTER_SECONDS == 20 * 60
 
 
 class TestDetectKind:

@@ -542,7 +542,7 @@ export function reportToHtml(report: CombinedScanReport): string {
     th, td { border: 1px solid #cfd6db; padding: 0.4rem 0.5rem; text-align: left; vertical-align: top; word-break: break-word; }
     th { background: #eef3f5; }
     .actions { margin: 1rem 0 1.5rem; }
-    button { background: #9aff9a; color: #000; border: 0; padding: 0.55rem 1rem; border-radius: 4px; font-weight: 600; cursor: pointer; }
+    button { background: #06b6d4; color: #0b1120; border: 0; padding: 0.55rem 1rem; border-radius: 6px; font-weight: 700; cursor: pointer; }
     @media print {
       .actions { display: none; }
       body { padding: 12px; }

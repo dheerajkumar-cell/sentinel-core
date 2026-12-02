@@ -79,6 +79,17 @@ type AssetFilter =
   | "cloud"
   | "cdn";
 
+const CLASSIFIED_FILTERS: Array<{ id: AssetFilter; label: string }> = [
+  { id: "all", label: "All assets" },
+  { id: "external", label: "Only external" },
+  { id: "internal", label: "Only internal" },
+  { id: "live", label: "Only live" },
+  { id: "dead", label: "Only dead" },
+  { id: "dangling", label: "Only dangling" },
+  { id: "cloud", label: "Only cloud" },
+  { id: "cdn", label: "Only CDN" },
+];
+
 type InfraFilter =
   | "all"
   | "port"
@@ -337,6 +348,7 @@ export default function DiscoveryPage() {
       }
     ) => {
       const token = getStoredToken();
+      setValue(target);
       setScanMode("dns");
       setDiscoveryJob(
         preferred?.discovery ||
@@ -398,6 +410,13 @@ export default function DiscoveryPage() {
         const lists = await refresh();
         if (cancelled || didRestore.current || !lists) return;
         didRestore.current = true;
+        const requestedTarget = new URLSearchParams(window.location.search).get(
+          "target"
+        );
+        if (requestedTarget) {
+          await applyPipelineForTarget(requestedTarget, lists);
+          return;
+        }
         const latestInfra = latestCompletedJob(lists.infraJobs);
         const latestDisco = latestCompletedJob(lists.dJobs);
         const newest =
@@ -585,10 +604,16 @@ export default function DiscoveryPage() {
       setClassificationJob(cDone);
 
       if (cDone.status === "failed" || !cDone.result) {
+        // A job that is still queued/running when polling gives up has not
+        // failed; say so instead of reporting an error that never happened.
+        const stillRunning =
+          cDone.status === "queued" || cDone.status === "running";
         setStage("done");
         setError(
-          cDone.error_message ||
-            "Classification failed; discovery/intelligence results are still available."
+          stillRunning
+            ? "Classification is taking longer than expected and is still running. Discovery and intelligence results are available; start the scan again in a minute to continue from classification."
+            : cDone.error_message ||
+                "Classification failed; discovery/intelligence results are still available."
         );
         setValue("");
         await refresh();
@@ -1292,29 +1317,22 @@ export default function DiscoveryPage() {
 
       {classifiedAssets.length ? (
         <section style={{ marginBottom: "1.5rem" }}>
-          <h2 className="section-title">Classified assets</h2>
-          <div className="tabs" role="tablist" aria-label="Asset filters">
-            {(
-              [
-                ["all", "All"],
-                ["external", "Only External"],
-                ["internal", "Only Internal"],
-                ["live", "Only Live"],
-                ["dead", "Only Dead"],
-                ["dangling", "Only Dangling"],
-                ["cloud", "Only Cloud"],
-                ["cdn", "Only CDN"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={filter === id ? "tab active" : "tab"}
-                onClick={() => setFilter(id)}
+          <div className="filter-select-row">
+            <h2 className="section-title">Classified assets</h2>
+            <div className="filter-select">
+              <label htmlFor="classified-filter">Show</label>
+              <select
+                id="classified-filter"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value as AssetFilter)}
               >
-                {label}
-              </button>
-            ))}
+                {CLASSIFIED_FILTERS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <div className="table-wrap">
             <table className="data-table">

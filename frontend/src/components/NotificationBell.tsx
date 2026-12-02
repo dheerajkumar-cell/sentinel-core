@@ -13,11 +13,11 @@ import {
 const POLL_MS = 15_000; // Poll every 15 seconds
 
 const severityColors: Record<string, string> = {
-  critical: "#dc2626",
-  high: "#ea580c",
-  medium: "#d97706",
-  low: "#2563eb",
-  info: "#6b7280",
+  critical: "var(--sev-critical)",
+  high: "var(--sev-high)",
+  medium: "var(--sev-medium)",
+  low: "var(--sev-low)",
+  info: "var(--sev-info)",
 };
 
 const categoryLabels: Record<string, string> = {
@@ -101,7 +101,7 @@ export function NotificationBell() {
   const handleMarkAllRead = useCallback(async () => {
     const token = getStoredToken();
     if (!token) return;
-    const count = await markAllNotificationsRead(token);
+    await markAllNotificationsRead(token);
     setNotifications((prev) =>
       prev.map((n) => ({ ...n, read_at: n.read_at || new Date().toISOString() }))
     );
@@ -109,217 +109,94 @@ export function NotificationBell() {
   }, []);
 
   return (
-    <div style={{ position: "relative" }} ref={panelRef}>
-      {/* Bell button */}
+    <div className="notif-wrap" ref={panelRef}>
       <button
+        type="button"
+        className={unread > 0 ? "notif-bell has-unread" : "notif-bell"}
         onClick={() => setOpen((o) => !o)}
         aria-label={`Notifications${unread > 0 ? ` (${unread} unread)` : ""}`}
-        style={{
-          background: "none",
-          border: "none",
-          cursor: "pointer",
-          padding: "6px",
-          position: "relative",
-          fontSize: "20px",
-          lineHeight: 1,
-          color: "var(--text-secondary, #666)",
-        }}
       >
-        🔔
-        {unread > 0 && (
-          <span
-            style={{
-              position: "absolute",
-              top: 0,
-              right: 0,
-              background: "#dc2626",
-              color: "#fff",
-              fontSize: "10px",
-              fontWeight: 600,
-              borderRadius: "50%",
-              minWidth: "16px",
-              height: "16px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "0 4px",
-            }}
-          >
-            {unread > 99 ? "99+" : unread}
-          </span>
-        )}
+        <svg
+          viewBox="0 0 20 20"
+          fill="none"
+          aria-hidden="true"
+          className="notif-bell-icon"
+        >
+          <path
+            d="M10 2.75a4.75 4.75 0 0 0-4.75 4.75v2.6c0 .72-.24 1.42-.68 1.99L3.5 13.5h13l-1.07-1.41a3.25 3.25 0 0 1-.68-1.99V7.5A4.75 4.75 0 0 0 10 2.75Z"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M8.25 15.75a1.85 1.85 0 0 0 3.5 0"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+        {unread > 0 ? (
+          <span className="notif-count">{unread > 99 ? "99+" : unread}</span>
+        ) : null}
       </button>
 
-      {/* Dropdown panel */}
-      {open && (
-        <div
-          style={{
-            position: "absolute",
-            top: "100%",
-            right: 0,
-            width: "380px",
-            maxHeight: "480px",
-            background: "var(--surface-1, #fff)",
-            border: "1px solid var(--border, #e5e5e5)",
-            borderRadius: "12px",
-            boxShadow: "0 8px 32px rgba(0,0,0,0.12)",
-            zIndex: 1000,
-            overflow: "hidden",
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
-          {/* Header */}
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              padding: "12px 16px",
-              borderBottom: "1px solid var(--border, #e5e5e5)",
-            }}
-          >
-            <span style={{ fontWeight: 500, fontSize: "14px" }}>
-              Notifications
-            </span>
-            {unread > 0 && (
+      {open ? (
+        <div className="notif-panel">
+          <div className="notif-panel-head">
+            <span>Notifications</span>
+            {unread > 0 ? (
               <button
-                onClick={handleMarkAllRead}
-                style={{
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: "12px",
-                  color: "var(--text-accent, #2563eb)",
-                  padding: "2px 6px",
-                }}
+                type="button"
+                className="notif-mark-all"
+                onClick={() => void handleMarkAllRead()}
               >
                 Mark all read
               </button>
-            )}
+            ) : null}
           </div>
-
-          {/* List */}
-          <div
-            style={{
-              overflowY: "auto",
-              flex: 1,
-            }}
-          >
-            {loading && (
-              <div
-                style={{
-                  padding: "24px",
-                  textAlign: "center",
-                  color: "var(--text-secondary, #888)",
-                  fontSize: "13px",
-                }}
-              >
-                Loading…
-              </div>
-            )}
-
-            {!loading && notifications.length === 0 && (
-              <div
-                style={{
-                  padding: "32px 16px",
-                  textAlign: "center",
-                  color: "var(--text-secondary, #888)",
-                  fontSize: "13px",
-                }}
-              >
-                No notifications yet
-              </div>
-            )}
-
-            {!loading &&
-              notifications.map((n) => (
-                <div
-                  key={n.id}
-                  onClick={() => !n.read_at && handleMarkRead(n.id)}
-                  style={{
-                    padding: "10px 16px",
-                    borderBottom: "1px solid var(--border, #f0f0f0)",
-                    cursor: n.read_at ? "default" : "pointer",
-                    background: n.read_at
-                      ? "transparent"
-                      : "var(--bg-accent, #f0f7ff)",
-                    transition: "background 0.15s",
-                  }}
-                >
+          <div className="notif-list">
+            {loading ? <div className="notif-empty">Loading…</div> : null}
+            {!loading && notifications.length === 0 ? (
+              <div className="notif-empty">No notifications yet</div>
+            ) : null}
+            {!loading
+              ? notifications.map((n) => (
                   <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      marginBottom: "4px",
+                    key={n.id}
+                    className={n.read_at ? "notif-item" : "notif-item unread"}
+                    onClick={() => {
+                      if (!n.read_at) void handleMarkRead(n.id);
                     }}
                   >
-                    {/* Severity dot */}
-                    <span
-                      style={{
-                        width: "8px",
-                        height: "8px",
-                        borderRadius: "50%",
-                        background:
-                          severityColors[n.severity] || severityColors.info,
-                        flexShrink: 0,
-                      }}
-                    />
-                    {/* Category badge */}
-                    {n.category && (
+                    <div className="notif-item-meta">
                       <span
+                        className="notif-dot"
                         style={{
-                          fontSize: "10px",
-                          fontWeight: 500,
-                          textTransform: "uppercase",
-                          letterSpacing: "0.5px",
-                          color: "var(--text-secondary, #888)",
+                          background:
+                            severityColors[n.severity] || severityColors.info,
                         }}
-                      >
-                        {categoryLabels[n.category] || n.category}
+                      />
+                      {n.category ? (
+                        <span className="notif-cat">
+                          {categoryLabels[n.category] || n.category}
+                        </span>
+                      ) : null}
+                      <span className="notif-time">
+                        {n.created_at ? formatRelative(n.created_at) : ""}
                       </span>
-                    )}
-                    {/* Time */}
-                    <span
-                      style={{
-                        fontSize: "11px",
-                        color: "var(--text-muted, #aaa)",
-                        marginLeft: "auto",
-                      }}
-                    >
-                      {n.created_at
-                        ? formatRelative(n.created_at)
-                        : ""}
-                    </span>
+                    </div>
+                    <div className="notif-subject">{n.subject}</div>
+                    <div className="notif-body">
+                      {n.body.length > 120
+                        ? `${n.body.slice(0, 120)}…`
+                        : n.body}
+                    </div>
                   </div>
-                  <div
-                    style={{
-                      fontSize: "13px",
-                      fontWeight: n.read_at ? 400 : 500,
-                      color: "var(--text-primary, #111)",
-                      lineHeight: 1.4,
-                    }}
-                  >
-                    {n.subject}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: "12px",
-                      color: "var(--text-secondary, #666)",
-                      lineHeight: 1.4,
-                      marginTop: "2px",
-                    }}
-                  >
-                    {n.body.length > 120
-                      ? n.body.slice(0, 120) + "…"
-                      : n.body}
-                  </div>
-                </div>
-              ))}
+                ))
+              : null}
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

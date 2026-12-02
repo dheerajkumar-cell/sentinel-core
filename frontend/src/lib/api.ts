@@ -138,6 +138,60 @@ export async function fetchOverview(token: string): Promise<OverviewResponse> {
   return res.json();
 }
 
+export type FindingsBreakdown = {
+  by_severity: Record<string, number>;
+  by_status: Record<string, number>;
+};
+
+export type ActivityItem = {
+  type: string;
+  id: string;
+  name?: string | null;
+  target?: string | null;
+  status?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type ActivityResponse = {
+  items: ActivityItem[];
+  count: number;
+};
+
+export async function fetchFindingsBreakdown(
+  token: string
+): Promise<FindingsBreakdown> {
+  const res = await fetch(`${API_URL}/api/v1/dashboard/findings/breakdown`, {
+    method: "GET",
+    headers: authHeaders(token),
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load findings breakdown"));
+  }
+
+  return res.json();
+}
+
+export async function fetchActivity(
+  token: string,
+  limit = 20
+): Promise<ActivityResponse> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  const res = await fetch(`${API_URL}/api/v1/dashboard/activity?${params}`, {
+    method: "GET",
+    headers: authHeaders(token),
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load activity"));
+  }
+
+  return res.json();
+}
+
 export async function createScan(
   token: string,
   input: { name: string; target: string; metadata?: Record<string, unknown> }
@@ -149,6 +203,17 @@ export async function createScan(
   });
   if (!res.ok) {
     throw new Error(await parseError(res, "Failed to start scan"));
+  }
+  return res.json();
+}
+
+export async function cancelScan(token: string, scanId: string): Promise<Scan> {
+  const res = await fetch(`${API_URL}/api/v1/scans/${scanId}/cancel`, {
+    method: "POST",
+    headers: authHeaders(token),
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to cancel scan"));
   }
   return res.json();
 }
@@ -544,7 +609,9 @@ export async function pollClassificationJob(
   token: string,
   jobId: string,
   onUpdate?: (job: ClassificationJob) => void,
-  maxAttempts = 60
+  // 5 minutes. Classification is time-boxed server-side (AC_DNS_MAX_SECONDS),
+  // so this only has to cover a busy worker queue.
+  maxAttempts = 150
 ): Promise<ClassificationJob> {
   let current = await getClassificationJob(token, jobId);
   onUpdate?.(current);
@@ -1066,6 +1133,111 @@ export type VulnFinding = {
   enrichment?: FindingEnrichment | null;
   threat_intelligence?: FindingThreatIntelligence | null;
   risk?: FindingRisk | null;
+  version_match?: FindingVersionMatch | null;
+};
+
+/** Present only on CVEs inferred from a fingerprinted product version. */
+export type FindingVersionMatch = {
+  rule_id: string;
+  product: string;
+  detected_version: string;
+  fingerprint: string;
+  source: string;
+  affected_ranges: string[];
+  kev_listed: boolean;
+  conditions: string[];
+  method: "version_range";
+  verified_by_scanner: boolean;
+};
+
+export type ExposureLevel = "critical" | "high" | "medium" | "low" | "minimal";
+export type AttackPathSeverity = "critical" | "high" | "medium" | "low";
+
+export type AttackSurfaceService = {
+  port: number;
+  protocol: string;
+  service?: string | null;
+  product_version?: string | null;
+  exposure_class: string;
+  cleartext: boolean;
+};
+
+export type AttackSurfaceAsset = {
+  asset_id: string;
+  label: string;
+  ips: string[];
+  exposure_score: number;
+  exposure_level: ExposureLevel;
+  score_factors: string[];
+  services: AttackSurfaceService[];
+  technologies: string[];
+  web_entry_points: number;
+  api_endpoints: number;
+  finding_counts: Record<string, number>;
+  kev_findings: number;
+  version_inferred_findings: number;
+  secret_findings: number;
+  max_risk_score: number;
+  top_finding_ids: string[];
+};
+
+export type AttackPathStep = {
+  order: number;
+  tactic: string;
+  technique_id?: string | null;
+  technique_name?: string | null;
+  description: string;
+  asset_id?: string | null;
+  finding_ids: string[];
+  evidence: string[];
+};
+
+export type AttackPath = {
+  path_id: string;
+  rule: string;
+  title: string;
+  severity: AttackPathSeverity;
+  likelihood: "high" | "medium" | "low";
+  rationale: string;
+  asset_ids: string[];
+  finding_ids: string[];
+  steps: AttackPathStep[];
+  scanner_verified: boolean;
+};
+
+export type ExposurePriority = {
+  rank: number;
+  action: string;
+  reason: string;
+  asset_ids: string[];
+  finding_ids: string[];
+  path_ids: string[];
+};
+
+export type AttackSurfaceAnalysis = {
+  schema_version: string;
+  method: "deterministic";
+  generated_at: string;
+  summary: {
+    assets: number;
+    exposed_services: number;
+    web_entry_points: number;
+    remote_admin_exposures: number;
+    database_exposures: number;
+    container_mgmt_exposures: number;
+    cleartext_services: number;
+    kev_findings: number;
+    version_inferred_kev: number;
+    secret_findings: number;
+    attack_paths: number;
+    critical_paths: number;
+    overall_exposure_score: number;
+    overall_exposure_level: ExposureLevel;
+  };
+  assets: AttackSurfaceAsset[];
+  attack_paths: AttackPath[];
+  priorities: ExposurePriority[];
+  limitations: string[];
 };
 
 export type VulnCoverage = {
@@ -1103,6 +1275,7 @@ export type VulnIntelligenceResult = {
   execution_summary?: Record<string, unknown>;
   recommendations?: string[];
   next_actions?: string[];
+  attack_surface?: AttackSurfaceAnalysis | null;
 };
 
 export type VulnCsvStats = {
@@ -1121,9 +1294,14 @@ export type VulnScanStatus = {
   target?: string | null;
   target_kind?: string | null;
   source?: VulnScanSource;
+  active_scan?: boolean;
   csv_stats?: VulnCsvStats | null;
   assets_scanned?: number;
   assets_total?: number;
+  assets_skipped_no_plan?: number;
+  scanner_tasks_completed?: number;
+  scanner_tasks_total?: number;
+  ai_status?: "queued" | "running" | "completed" | "partial" | "unavailable" | "skipped";
   start_time?: string | null;
   end_time?: string | null;
   duration_seconds?: number | null;
@@ -1189,7 +1367,7 @@ export type VulnScanResults = {
 
 export async function startVulnerabilityScan(
   token: string,
-  input: { target: string; sync?: boolean; name?: string }
+  input: { target: string; sync?: boolean; name?: string; activeScan?: boolean }
 ): Promise<VulnScanAccepted> {
   const res = await fetch(`${API_URL}/api/v1/vulnerability/scan`, {
     method: "POST",
@@ -1198,6 +1376,7 @@ export async function startVulnerabilityScan(
       target: input.target,
       sync: input.sync ?? false,
       name: input.name?.trim() || undefined,
+      active_scan: input.activeScan ?? false,
     }),
   });
   if (!res.ok) {
@@ -1215,11 +1394,12 @@ export async function startVulnerabilityScan(
 export async function startVulnerabilityScanCsv(
   token: string,
   file: File,
-  opts?: { sync?: boolean; name?: string }
+  opts?: { sync?: boolean; name?: string; activeScan?: boolean }
 ): Promise<VulnScanAccepted> {
   const form = new FormData();
   form.append("file", file);
   form.append("sync", String(opts?.sync ?? false));
+  form.append("active_scan", String(opts?.activeScan ?? false));
   if (opts?.name?.trim()) form.append("name", opts.name.trim());
   const res = await fetch(`${API_URL}/api/v1/vulnerability/scan`, {
     method: "POST",
@@ -1332,6 +1512,24 @@ export async function getVulnerabilityScanResults(
   return res.json();
 }
 
+export async function getVulnerabilityAttackSurface(
+  token: string,
+  scanId: string
+): Promise<AttackSurfaceAnalysis> {
+  const res = await fetch(
+    `${API_URL}/api/v1/vulnerability/scan/${scanId}/attack-surface`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to load attack surface"));
+  }
+  return res.json();
+}
+
 export async function pollVulnerabilityScan(
   token: string,
   scanId: string,
@@ -1343,6 +1541,28 @@ export async function pollVulnerabilityScan(
   onUpdate?.(current);
   while (!terminal.has(current.status)) {
     await new Promise((r) => setTimeout(r, 2000));
+    try {
+      current = await getVulnerabilityScan(token, scanId);
+      consecutiveFailures = 0;
+      onUpdate?.(current);
+    } catch (error) {
+      consecutiveFailures += 1;
+      if (consecutiveFailures >= 5) throw error;
+    }
+  }
+  return current;
+}
+
+export async function pollVulnerabilityAI(
+  token: string,
+  scanId: string,
+  onUpdate?: (job: VulnScanStatus) => void
+): Promise<VulnScanStatus> {
+  let current = await getVulnerabilityScan(token, scanId);
+  let consecutiveFailures = 0;
+  onUpdate?.(current);
+  while (current.ai_status === "queued" || current.ai_status === "running") {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
     try {
       current = await getVulnerabilityScan(token, scanId);
       consecutiveFailures = 0;

@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>__PROJECT__ — Code space</title>
+<style>
+  :root {
+    --bg: #10181d;
+    --bg-2: #152d36;
+    --elev: #1a2b32;
+    --line: rgba(255,255,255,.07);
+    --text: #e8f2f6;
+    --muted: #8aa4ae;
+    --faint: #5e7680;
+    --accent: #3da8d0;
+    --accent-2: #00729c;
+    --warn: #e8a54b;
+    --ok: #7dcea0;
+    --font: "Segoe UI", "Helvetica Neue", Inter, Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); }
+  #app { display: grid; grid-template-rows: 56px 1fr; height: 100%; }
+
+  header {
+    display: flex; align-items: center; gap: 16px;
+    padding: 0 16px 0 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg-2);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 196px; text-decoration: none; color: inherit; }
+  .mark {
+    width: 22px; height: 22px; border-radius: 6px;
+    background: var(--accent-2);
+    box-shadow: 0 0 0 3px rgba(0,114,156,.25);
+  }
+  .brand strong { display: block; font-size: 13px; letter-spacing: -.01em; }
+  .brand span { display: block; color: var(--faint); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+
+  .search {
+    position: relative; flex: 1; max-width: 360px;
+  }
+  .search input {
+    width: 100%; height: 34px; padding: 0 12px 0 32px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: #102027; color: var(--text); font: inherit; outline: none;
+  }
+  .search input:focus { border-color: var(--accent-2); }
+  .search i {
+    position: absolute; left: 11px; top: 9px; width: 12px; height: 12px;
+    border: 1.6px solid var(--muted); border-radius: 50%;
+  }
+  .search i::after {
+    content: ""; position: absolute; width: 6px; height: 1.6px; background: var(--muted);
+    right: -5px; bottom: -1px; transform: rotate(40deg);
+  }
+
+  .tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .seg {
+    display: flex; padding: 3px; background: #102027; border: 1px solid var(--line); border-radius: 9px;
+  }
+  .seg button {
+    height: 26px; padding: 0 10px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--muted); font: 11px/26px var(--font); cursor: pointer;
+  }
+  .seg button.on { background: var(--accent-2); color: #f4fbff; }
+  .icon-btn {
+    width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 8px;
+    background: #102027; color: var(--muted); font: 16px/32px var(--font);
+    cursor: pointer; text-align: center;
+  }
+  .icon-btn:hover { color: var(--text); border-color: rgba(61,168,208,.42); }
+  select, .range {
+    height: 34px; border: 1px solid var(--line); border-radius: 8px;
+    background: #102027; color: var(--text); font: inherit; padding: 0 8px;
+  }
+  .range { display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--muted); font-size: 11px; }
+  .range input { width: 92px; accent-color: var(--accent-2); }
+  .range b { color: var(--text); font-variant-numeric: tabular-nums; min-width: 2.2em; }
+
+  #stage { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
+  #canvas-wrap { position: relative; min-height: 0; background:
+    radial-gradient(900px 520px at 20% 10%, rgba(0,114,156,.16), transparent 55%),
+    #121c22;
+  }
+  #canvas-wrap::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .35;
+    background-image:
+      linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  svg#graph { position: relative; width: 100%; height: 100%; display: block; cursor: grab; }
+  svg#graph.drag { cursor: grabbing; }
+
+  .hint {
+    position: absolute; left: 16px; bottom: 14px; z-index: 2;
+    color: var(--faint); font-size: 11px; letter-spacing: .02em;
+    pointer-events: none;
+  }
+  .legend {
+    position: absolute; left: 16px; top: 14px; z-index: 2;
+    display: flex; gap: 14px; color: var(--muted); font-size: 11px;
+    pointer-events: none;
+  }
+  .legend b { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .map-summary {
+    position: absolute; right: 16px; top: 14px; z-index: 2;
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: rgba(16,32,39,.82); color: var(--muted); font-size: 11px;
+    backdrop-filter: blur(10px);
+  }
+  .map-summary strong { color: var(--text); font-weight: 600; }
+  .zoom-tools {
+    position: absolute; right: 16px; bottom: 14px; z-index: 2;
+    display: flex; overflow: hidden; border: 1px solid var(--line);
+    border-radius: 9px; background: rgba(16,32,39,.9);
+  }
+  .zoom-tools button {
+    width: 34px; height: 32px; border: 0; border-right: 1px solid var(--line);
+    background: transparent; color: var(--muted); font: 15px var(--font); cursor: pointer;
+  }
+  .zoom-tools button:last-child { border-right: 0; }
+  .zoom-tools button:hover { color: var(--text); background: rgba(61,168,208,.1); }
+
+  .link { fill: none; pointer-events: none; }
+  .link.wasserstein { stroke: #3da8d0; }
+  .link.code { stroke: #8aa4ae; }
+  .link.code.cross { stroke: var(--warn); }
+  .link.member_of { stroke: #2b3d45; }
+  .node { cursor: pointer; }
+  .node circle.core { stroke: rgba(0,0,0,.45); }
+  .node.area circle.halo { fill-opacity: .16; }
+  .node text {
+    fill: var(--text); font-size: 12px; font-weight: 650; letter-spacing: -.01em;
+    pointer-events: none; paint-order: stroke; stroke: #121c22; stroke-width: 4px;
+  }
+  .node.symbol text { display: none; font-size: 10px; font-weight: 500; fill: var(--muted); stroke-width: 3px; }
+  .node.symbol.show-label text, .node.symbol.on text, .node.symbol:hover text { display: block; }
+  .node.dim { opacity: .12; }
+  .node.on circle.core { stroke: #fff; stroke-width: 2px; }
+  .node:hover circle.core { stroke: #fff; stroke-width: 1.5px; }
+  .node.area text { font-size: 13px; }
+  .node.symbol { transition: opacity .16s ease; }
+
+  #inspect {
+    background: var(--elev); border-left: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  #inspect .pad { padding: 18px 18px 10px; overflow: auto; flex: 1; }
+  #inspect .eyebrow { color: var(--faint); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 8px; }
+  #inspect h2 { margin: 0 0 6px; font-size: 18px; letter-spacing: -.02em; font-weight: 650; }
+  #inspect .meta { color: var(--muted); font-size: 12px; }
+  #inspect .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+  #inspect .pill {
+    font-size: 11px; color: var(--text); background: #102027;
+    border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px;
+  }
+  #inspect .file {
+    margin-top: 10px; padding: 8px 10px; border-radius: 8px;
+    background: #102027; color: var(--accent); font: 11px/1.4 var(--mono);
+    word-break: break-all;
+  }
+  #inspect .k { color: var(--faint); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; margin: 18px 0 8px; }
+  #inspect button.row {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    text-align: left; background: transparent; border: 0; border-top: 1px solid var(--line);
+    color: var(--text); padding: 8px 0; cursor: pointer; font: inherit;
+  }
+  #inspect button.row:hover { color: var(--accent); }
+  #inspect button.row .w { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+  #inspect .empty-state { color: var(--muted); padding: 28px 20px; }
+  #inspect .empty-state h3 { margin: 0 0 8px; color: var(--text); font-size: 15px; }
+  #inspect .overview { padding: 18px; overflow: auto; }
+  #inspect .overview-head {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    padding-bottom: 14px; border-bottom: 1px solid var(--line);
+  }
+  #inspect .overview-head strong { font-size: 22px; line-height: 1; }
+  #inspect .overview-head span { color: var(--faint); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; }
+  #inspect .service-list { margin-top: 10px; }
+  #inspect .service-card {
+    width: 100%; display: grid; grid-template-columns: 10px 1fr auto; gap: 10px;
+    align-items: center; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line);
+    background: transparent; color: var(--text); text-align: left; cursor: pointer; font: inherit;
+  }
+  #inspect .service-card:hover .service-name { color: var(--accent); }
+  #inspect .service-name { display: block; font-weight: 550; }
+  #inspect .service-meta { display: block; color: var(--faint); font-size: 11px; margin-top: 1px; }
+  #inspect .service-distance { color: var(--muted); font: 11px var(--mono); }
+  #tooltip {
+    position: fixed; z-index: 10; pointer-events: none; opacity: 0;
+    max-width: 300px; padding: 8px 10px; border: 1px solid var(--line);
+    border-radius: 8px; background: rgba(16,32,39,.96); color: var(--text);
+    font-size: 11px; transform: translate(10px, 10px);
+  }
+  #tooltip small { display: block; color: var(--muted); margin-top: 2px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+
+  @media (max-width: 880px) {
+    #stage { grid-template-columns: 1fr; grid-template-rows: 1fr 42vh; }
+    #inspect { border-left: 0; border-top: 1px solid var(--line); }
+    .brand span, .range span:first-child { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a class="brand" href="index.html">
+      <span class="mark"></span>
+      <div><strong>__PROJECT__</strong><span>Code space</span></div>
+    </a>
+    <div class="search"><i></i><input id="q" type="search" placeholder="Search services or symbols" /></div>
+    <div class="tools">
+      <div class="seg" id="show">
+        <button data-v="area" class="on">Overview</button>
+        <button data-v="all">Explore</button>
+        <button data-v="symbol">Symbols</button>
+      </div>
+      <select id="edges">
+        <option value="wasserstein">Closeness</option>
+        <option value="code">Imports</option>
+        <option value="member_of">Membership</option>
+        <option value="all">All edges</option>
+      </select>
+      <label class="range"><span>Max W2</span><input id="w2" type="range" min="0.5" max="10" step="0.1" value="3" /><b id="w2lab">3.0</b></label>
+      <button id="reset" class="icon-btn" title="Reset view">↺</button>
+    </div>
+  </header>
+  <div id="stage">
+    <div id="canvas-wrap">
+      <div class="legend">
+        <span><b style="background:#3da8d0"></b>Service</span>
+        <span><b style="background:#8aa4ae"></b>Symbol</span>
+        <span><b style="background:#e8a54b"></b>Cross-service import</span>
+      </div>
+      <div class="map-summary"><strong id="visible-count">14</strong><span>visible nodes</span></div>
+      <svg id="graph"></svg>
+      <div class="hint">Scroll to zoom · drag to pan · click a node</div>
+      <div class="zoom-tools">
+        <button id="zoom-out" title="Zoom out">−</button>
+        <button id="fit" title="Fit graph">⌂</button>
+        <button id="zoom-in" title="Zoom in">+</button>
+      </div>
+    </div>
+    <aside id="inspect"></aside>
+  </div>
+</div>
+<div id="tooltip"></div>
+<script>
+const DATA = __GAUSSIAN_DATA__;
+const svg = document.getElementById("graph");
+const inspect = document.getElementById("inspect");
+const tooltip = document.getElementById("tooltip");
+const ns = "http://www.w3.org/2000/svg";
+
+const nodes = DATA.graph.nodes;
+const links = DATA.graph.links;
+const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+
+const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y);
+const minX = Math.min(...xs), maxX = Math.max(...xs);
+const minY = Math.min(...ys), maxY = Math.max(...ys);
+const span = Math.max(maxX - minX, maxY - minY, 1e-6);
+const W = 1600, H = 980, PAD = 90;
+nodes.forEach(n => {
+  n.px = PAD + ((n.x - minX) / span) * (W - PAD * 2);
+  n.py = PAD + (1 - (n.y - minY) / span) * (H - PAD * 2);
+});
+
+svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+const root = document.createElementNS(ns, "g");
+svg.appendChild(root);
+const gLinks = document.createElementNS(ns, "g");
+const gNodes = document.createElementNS(ns, "g");
+root.appendChild(gLinks);
+root.appendChild(gNodes);
+
+const peakR = Math.max(...nodes.filter(n => n.kind === "area").map(n => n.radius || 1), 1);
+function radius(n) {
+  return n.kind === "area" ? 18 + (n.radius / peakR) * 20 : 4.5;
+}
+function shortLabel(n) {
+  const raw = n.label || "";
+  if (n.kind === "area") return raw;
+  return raw.length > 22 ? raw.slice(0, 20) + "…" : raw;
+}
+
+const linkEl = new Map();
+links.forEach((e, i) => {
+  const a = byId[e.source], b = byId[e.target];
+  if (!a || !b) return;
+  const line = document.createElementNS(ns, "path");
+  const dx = b.px - a.px, dy = b.py - a.py;
+  const cx = (a.px + b.px) / 2 - dy * 0.08;
+  const cy = (a.py + b.py) / 2 + dx * 0.08;
+  line.setAttribute("d", `M${a.px},${a.py} Q${cx},${cy} ${b.px},${b.py}`);
+  let op = 0.1;
+  if (e.relation === "wasserstein") op = 0.08 + (e.weight || 0) * 0.28;
+  if (e.relation === "code") op = e.cross ? 0.42 : 0.14;
+  if (e.relation === "member_of") op = 0.08;
+  line.dataset.rel = e.relation;
+  line.dataset.w2 = e.w2 == null ? "" : String(e.w2);
+  line.setAttribute("class", `link ${e.relation}${e.cross ? " cross" : ""}`);
+  line.setAttribute("stroke-width", e.relation === "wasserstein" ? (1.2 + (e.weight || 0) * 2.2) : 1);
+  line.style.opacity = op;
+  line.dataset.baseOp = String(op);
+  gLinks.appendChild(line);
+  linkEl.set(i, line);
+});
+
+const nodeEl = new Map();
+nodes.forEach(n => {
+  const g = document.createElementNS(ns, "g");
+  g.setAttribute("class", `node ${n.kind}`);
+  g.dataset.id = n.id;
+  const r = radius(n);
+  if (n.kind === "area") {
+    const halo = document.createElementNS(ns, "circle");
+    halo.setAttribute("class", "halo");
+    halo.setAttribute("cx", n.px);
+    halo.setAttribute("cy", n.py);
+    halo.setAttribute("r", r * 1.85);
+    halo.setAttribute("fill", n.color || "#3da8d0");
+    g.appendChild(halo);
+  }
+  const c = document.createElementNS(ns, "circle");
+  c.setAttribute("class", "core");
+  c.setAttribute("cx", n.px);
+  c.setAttribute("cy", n.py);
+  c.setAttribute("r", r);
+  c.setAttribute("fill", n.color || "#3da8d0");
+  const t = document.createElementNS(ns, "text");
+  t.setAttribute("x", n.px);
+  t.setAttribute("y", n.py + r + (n.kind === "area" ? 16 : 12));
+  t.setAttribute("text-anchor", "middle");
+  t.textContent = shortLabel(n);
+  g.appendChild(c);
+  g.appendChild(t);
+  g.addEventListener("click", ev => { ev.stopPropagation(); select(n.id); });
+  g.addEventListener("mousemove", ev => {
+    tooltip.style.left = ev.clientX + "px";
+    tooltip.style.top = ev.clientY + "px";
+    tooltip.innerHTML = `<strong>${esc(n.label)}</strong><small>${
+      n.kind === "area"
+        ? `${n.n} symbols · spread ${n.radius.toFixed(2)}`
+        : `${esc((n.area || "").replace("services/","").replace("packages/",""))} · degree ${n.degree || 0}`
+    }</small>`;
+    tooltip.style.opacity = "1";
+  });
+  g.addEventListener("mouseleave", () => { tooltip.style.opacity = "0"; });
+  gNodes.appendChild(g);
+  nodeEl.set(n.id, g);
+});
+
+svg.addEventListener("click", () => select(null));
+
+let selected = null;
+let showKind = "area";
+function neighborsOf(id) {
+  const out = [];
+  links.forEach(e => {
+    if (e.source === id) out.push({ id: e.target, rel: e.relation, w2: e.w2, cross: e.cross });
+    else if (e.target === id) out.push({ id: e.source, rel: e.relation, w2: e.w2, cross: e.cross });
+  });
+  return out;
+}
+
+function emptyInspect() {
+  const services = nodes
+    .filter(n => n.kind === "area")
+    .sort((a, b) => b.n - a.n);
+  inspect.innerHTML = `<div class="overview">
+    <div class="eyebrow">Workspace overview</div>
+    <div class="overview-head">
+      <div><strong>${services.length}</strong><br><span>Services</span></div>
+      <div style="text-align:right"><strong>${DATA.nodes_embedded.toLocaleString()}</strong><br><span>Symbols embedded</span></div>
+    </div>
+    <div class="k">Services by size</div>
+    <div class="service-list">${services.map(n => `
+      <button class="service-card" data-go="${esc(n.id)}">
+        <span class="dot" style="background:${n.color}"></span>
+        <span><span class="service-name">${esc(n.label)}</span><span class="service-meta">${n.n} symbols</span></span>
+        <span class="service-distance">σ ${n.radius.toFixed(2)}</span>
+      </button>`).join("")}
+    </div>
+  </div>`;
+  inspect.querySelectorAll("[data-go]").forEach(btn => {
+    btn.addEventListener("click", () => select(btn.getAttribute("data-go")));
+  });
+}
+
+function select(id) {
+  selected = id;
+  applyFilters();
+  if (!id) { emptyInspect(); return; }
+  const n = byId[id];
+  const nbs = neighborsOf(id);
+  const w2n = nbs.filter(x => x.rel === "wasserstein").sort((a, b) => a.w2 - b.w2);
+  const code = nbs.filter(x => x.rel === "code");
+  const members = nbs.filter(x => x.rel === "member_of");
+  const kind = n.kind === "area" ? "Service" : "Symbol";
+  let html = `<div class="pad">
+    <div class="eyebrow">${kind}</div>
+    <h2>${esc(n.label)}</h2>
+    <div class="meta">${n.kind === "area" ? n.n + " symbols in this Gaussian" : "Hub symbol"}</div>
+    <div class="pills">`;
+  html += `<span class="pill">${esc((n.area || "").replace("services/","").replace("packages/",""))}</span>`;
+  if (n.degree != null && n.kind === "symbol") html += `<span class="pill">degree ${n.degree}</span>`;
+  if (n.radius != null && n.kind === "area") html += `<span class="pill">spread ${n.radius.toFixed(2)}</span>`;
+  html += `</div>`;
+  if (n.file) html += `<div class="file">${esc(n.file)}${n.loc ? " · " + esc(n.loc) : ""}</div>`;
+
+  const block = (title, rows) => {
+    if (!rows.length) return;
+    html += `<div class="k">${title}</div>`;
+    rows.forEach(row => { html += row; });
+  };
+  const rowBtn = (id, label, extra) =>
+    `<button class="row" data-go="${esc(id)}"><span style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${(byId[id]&&byId[id].color)||'#3da8d0'}"></span>${esc(label)}</span><span class="w">${extra || ""}</span></button>`;
+
+  if (n.nearest && n.nearest.length) {
+    block("Closest services", n.nearest.map(x => rowBtn("area:" + x.id, x.area, x.w2.toFixed(2))));
+  }
+  if (w2n.length && n.kind === "area") {
+    block("All service distances", w2n.map(x => rowBtn(x.id, byId[x.id] ? byId[x.id].label : x.id, x.w2.toFixed(2))));
+  }
+  if (code.length) {
+    block("Imports / calls", code.map(x => rowBtn(x.id, byId[x.id] ? byId[x.id].label : x.id, x.cross ? "cross" : "")));
+  }
+  if (members.length && n.kind === "area") {
+    block("Hub symbols", members.map(x => rowBtn(x.id, byId[x.id] ? byId[x.id].label : x.id, "")));
+  }
+  if (members.length && n.kind === "symbol") {
+    block("Parent service", members.map(x => rowBtn(x.id, byId[x.id] ? byId[x.id].label : x.id, "")));
+  }
+  html += "</div>";
+  inspect.innerHTML = html;
+  inspect.querySelectorAll("[data-go]").forEach(btn => {
+    btn.addEventListener("click", () => select(btn.getAttribute("data-go")));
+  });
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+const q = document.getElementById("q");
+const edges = document.getElementById("edges");
+const w2 = document.getElementById("w2");
+const w2lab = document.getElementById("w2lab");
+const visibleCount = document.getElementById("visible-count");
+document.querySelectorAll("#show button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#show button").forEach(b => b.classList.toggle("on", b === btn));
+    showKind = btn.dataset.v;
+    applyFilters();
+  });
+});
+[q, edges, w2].forEach(el => el.addEventListener("input", applyFilters));
+q.addEventListener("keydown", ev => {
+  if (ev.key !== "Enter") return;
+  const query = q.value.trim().toLowerCase();
+  const hit = nodes.find(n =>
+    (n.label + " " + (n.file || "") + " " + (n.area || "")).toLowerCase().includes(query)
+  );
+  if (hit) select(hit.id);
+});
+
+function applyFilters() {
+  const query = q.value.trim().toLowerCase();
+  const rel = edges.value;
+  const maxW2 = parseFloat(w2.value);
+  w2lab.textContent = maxW2.toFixed(1);
+  const zoomed = view.k >= 1.6;
+
+  const match = new Set();
+  nodes.forEach(n => {
+    const text = (n.label + " " + (n.file || "") + " " + (n.area || "")).toLowerCase();
+    const kindOk = showKind === "all" || n.kind === showKind;
+    if (kindOk && (!query || text.includes(query))) match.add(n.id);
+  });
+  if (selected) {
+    match.add(selected);
+    neighborsOf(selected).forEach(x => match.add(x.id));
+  }
+
+  let visible = 0;
+  nodes.forEach(n => {
+    const el = nodeEl.get(n.id);
+    if (!el) return;
+    const selectedNeighbor = !!selected && neighborsOf(selected).some(x => x.id === n.id);
+    let kindVisible = showKind === "all" || n.kind === showKind;
+    if (showKind === "area" && selected && selectedNeighbor && n.kind === "symbol") kindVisible = true;
+    if (showKind === "symbol" && selected && selectedNeighbor && n.kind === "area") kindVisible = true;
+    if (query && match.has(n.id)) kindVisible = true;
+    el.classList.toggle("dim", !match.has(n.id));
+    el.classList.toggle("on", selected === n.id);
+    el.classList.toggle("show-label", zoomed || !!query || selected === n.id);
+    el.style.display = kindVisible ? "" : "none";
+    if (kindVisible && match.has(n.id)) visible += 1;
+  });
+  visibleCount.textContent = String(visible);
+
+  links.forEach((e, i) => {
+    const line = linkEl.get(i);
+    if (!line) return;
+    const focus = selected && (e.source === selected || e.target === selected);
+    const relOk = rel === "all" || e.relation === rel || focus;
+    const w2Ok = e.relation !== "wasserstein" || e.w2 <= maxW2;
+    const sourceVisible = nodeEl.get(e.source)?.style.display !== "none";
+    const targetVisible = nodeEl.get(e.target)?.style.display !== "none";
+    const ends = match.has(e.source) && match.has(e.target) && sourceVisible && targetVisible;
+    const showLine = relOk && w2Ok && ends;
+    line.style.display = showLine ? "" : "none";
+    line.style.opacity = focus ? 0.92 : line.dataset.baseOp;
+    line.setAttribute("stroke-width", focus ? 2.4 : (e.relation === "wasserstein" ? (1.2 + (e.weight || 0) * 2.2) : 1));
+  });
+}
+
+let view = { x: 0, y: 0, k: 1 };
+function applyView() {
+  root.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`);
+}
+svg.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const pt = svg.createSVGPoint();
+  pt.x = ev.clientX; pt.y = ev.clientY;
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return;
+  const loc = pt.matrixTransform(ctm.inverse());
+  const nk = Math.min(7, Math.max(0.35, view.k * (ev.deltaY < 0 ? 1.1 : 1 / 1.1)));
+  view.x = loc.x - (loc.x - view.x) * (nk / view.k);
+  view.y = loc.y - (loc.y - view.y) * (nk / view.k);
+  view.k = nk;
+  applyView();
+  applyFilters();
+}, { passive: false });
+
+let panning = false, last = null;
+svg.addEventListener("mousedown", ev => {
+  if (ev.target.closest(".node")) return;
+  panning = true; last = { x: ev.clientX, y: ev.clientY };
+  svg.classList.add("drag");
+});
+window.addEventListener("mousemove", ev => {
+  if (!panning || !last) return;
+  view.x += ev.clientX - last.x;
+  view.y += ev.clientY - last.y;
+  last = { x: ev.clientX, y: ev.clientY };
+  applyView();
+});
+window.addEventListener("mouseup", () => { panning = false; last = null; svg.classList.remove("drag"); });
+
+function resetView() {
+  view = { x: 0, y: 0, k: 1 };
+  applyView();
+  applyFilters();
+}
+document.getElementById("reset").addEventListener("click", resetView);
+document.getElementById("fit").addEventListener("click", resetView);
+document.getElementById("zoom-in").addEventListener("click", () => {
+  view.k = Math.min(7, view.k * 1.2);
+  applyView();
+  applyFilters();
+});
+document.getElementById("zoom-out").addEventListener("click", () => {
+  view.k = Math.max(.35, view.k / 1.2);
+  applyView();
+  applyFilters();
+});
+
+emptyInspect();
+applyFilters();
+</script>
+</body>
+</html>

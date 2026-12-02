@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
+
+from sqlalchemy import select, update
 
 from app.application.services.orchestrator import ClassificationOrchestrator
 from app.application.use_cases.run_classification import RunClassification
 from app.core.config import Settings
 from app.infrastructure.cache.redis_cache import ClassificationCache
+from app.infrastructure.persistence.models import ClassificationJobModel
 from app.infrastructure.persistence.repositories import SqlAlchemyClassificationRepository
 from sentinel_common.database import get_session_factory
 from sentinel_common.logging import get_logger
@@ -41,6 +45,61 @@ class ClassificationWorker:
 
     async def enqueue(self, job_id: UUID) -> None:
         await self._queue.put(job_id)
+
+    async def reclaim_orphans(self) -> dict[str, int]:
+        """Re-enqueue jobs a previous process left queued/running.
+
+        The queue lives in memory, so a restart strands every job that was
+        waiting or in flight: the row stays ``queued`` forever and callers
+        poll until they give up. Call once at startup, before any new work
+        is accepted. Jobs older than ``reclaim_max_age_seconds`` are marked
+        failed instead of being re-run.
+        """
+        counts = {"requeued": 0, "expired": 0}
+        if not self._settings.reclaim_on_startup:
+            return counts
+        cutoff = datetime.now(timezone.utc) - timedelta(
+            seconds=self._settings.reclaim_max_age_seconds
+        )
+        try:
+            factory = get_session_factory()
+            async with factory() as session:
+                rows = (
+                    await session.execute(
+                        select(
+                            ClassificationJobModel.id,
+                            ClassificationJobModel.created_at,
+                        )
+                        .where(ClassificationJobModel.status.in_(("queued", "running")))
+                        .order_by(ClassificationJobModel.created_at.asc())
+                    )
+                ).all()
+                expired = [
+                    job_id
+                    for job_id, created_at in rows
+                    if created_at is not None and created_at < cutoff
+                ]
+                expired_ids = set(expired)
+                fresh = [job_id for job_id, _ in rows if job_id not in expired_ids]
+                if expired:
+                    await session.execute(
+                        update(ClassificationJobModel)
+                        .where(ClassificationJobModel.id.in_(expired))
+                        .values(
+                            status="failed",
+                            error_message="worker_interrupted",
+                            completed_at=datetime.now(timezone.utc),
+                        )
+                    )
+                    await session.commit()
+            for job_id in fresh:
+                await self._queue.put(job_id)
+            counts = {"requeued": len(fresh), "expired": len(expired)}
+            if fresh or expired:
+                logger.info("classification_orphans_reclaimed", **counts)
+        except Exception as exc:  # noqa: BLE001 - never block startup
+            logger.warning("classification_reclaim_failed", error=str(exc))
+        return counts
 
     async def _loop(self) -> None:
         while not self._stop.is_set():
