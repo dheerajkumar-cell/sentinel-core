@@ -25,6 +25,9 @@ TERMINAL_STATUSES = {"completed", "failed", "partial", "cancelled"}
 POLL_INTERVAL = 3  # seconds
 MAX_POLL_ATTEMPTS = 600  # ~30 minutes for discovery / infra stages
 VI_POLL_ATTEMPTS = 1200  # ~60 minutes — bulk vuln jobs run longer
+# A downstream service busy starting scanners can drop an idle keep-alive
+# connection; one failed status read must not fail the whole pipeline.
+POLL_TRANSIENT_RETRIES = 5
 
 ProgressCallback = Callable[[], Awaitable[None] | None]
 
@@ -40,7 +43,7 @@ def _service_token(scan_id: str) -> str:
             "discovery:write", "discovery:read",
             "classification:write", "classification:read",
             "infrastructure:write", "infrastructure:read",
-            "web-enum:write", "web-enum:read",
+            "webenum:write", "webenum:read",
             "vulnerability:write", "vulnerability:read",
         ],
         expires_minutes=30,
@@ -54,6 +57,32 @@ def _headers(token: str) -> dict[str, str]:
     }
 
 
+async def _get_status(
+    client: httpx.AsyncClient,
+    url: str,
+    headers: dict[str, str],
+    stage_name: str,
+) -> httpx.Response:
+    """GET a job status, retrying transport errors before giving up."""
+    for retry in range(POLL_TRANSIENT_RETRIES + 1):
+        try:
+            res = await client.get(url, headers=headers)
+        except httpx.TransportError as exc:
+            if retry == POLL_TRANSIENT_RETRIES:
+                raise
+            logger.warning(
+                "pipeline_poll_transient_error",
+                stage=stage_name,
+                error=str(exc) or type(exc).__name__,
+                retry=retry + 1,
+            )
+            await asyncio.sleep(POLL_INTERVAL)
+            continue
+        res.raise_for_status()
+        return res
+    raise RuntimeError("unreachable")
+
+
 async def _poll_job(
     client: httpx.AsyncClient,
     url: str,
@@ -65,8 +94,7 @@ async def _poll_job(
 ) -> dict[str, Any]:
     """Poll a job endpoint until it reaches a terminal status."""
     for attempt in range(max_attempts):
-        res = await client.get(url, headers=headers)
-        res.raise_for_status()
+        res = await _get_status(client, url, headers, stage_name)
         job = res.json()
         status = job.get("status", "unknown")
         progress = job.get("progress", 0)
@@ -408,11 +436,12 @@ class PipelineClient:
 
             # Poll the VI scan
             for attempt in range(VI_POLL_ATTEMPTS):
-                status_res = await client.get(
+                status_res = await _get_status(
+                    client,
                     f"{base}/api/v1/vulnerability/scan/{vi_scan_id}",
-                    headers=hdrs,
+                    hdrs,
+                    "vulnerability_intelligence",
                 )
-                status_res.raise_for_status()
                 status_data = status_res.json()
                 vi_status = status_data.get("status", "unknown")
                 logger.info(

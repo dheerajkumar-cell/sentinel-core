@@ -421,6 +421,32 @@ services:
       VI_PLUGIN_TRUFFLEHOG_ENABLED: ${VI_PLUGIN_TRUFFLEHOG_ENABLED:-true}
       VI_PLUGIN_GITLEAKS_ENABLED: ${VI_PLUGIN_GITLEAKS_ENABLED:-true}
       VI_PLUGIN_DETECT_SECRETS_ENABLED: ${VI_PLUGIN_DETECT_SECRETS_ENABLED:-true}
+      VI_PLUGIN_NESSUS_ENABLED: ${VI_PLUGIN_NESSUS_ENABLED:-false}
+      NESSUS_URL: ${NESSUS_URL:-}
+      NESSUS_ACCESS_KEY: ${NESSUS_ACCESS_KEY:-}
+      NESSUS_SECRET_KEY: ${NESSUS_SECRET_KEY:-}
+      NESSUS_TEMPLATE_UUID: ${NESSUS_TEMPLATE_UUID:-}
+      NESSUS_TEMPLATE_NAME: ${NESSUS_TEMPLATE_NAME:-Basic Network Scan}
+      NESSUS_VERIFY_TLS: ${NESSUS_VERIFY_TLS:-true}
+      NESSUS_HTTP_TIMEOUT_SECONDS: ${NESSUS_HTTP_TIMEOUT_SECONDS:-30}
+      NESSUS_SCAN_TIMEOUT_SECONDS: ${NESSUS_SCAN_TIMEOUT_SECONDS:-3600}
+      NESSUS_MAX_CONCURRENT_SCANS: ${NESSUS_MAX_CONCURRENT_SCANS:-1}
+      NESSUS_POLL_SECONDS: ${NESSUS_POLL_SECONDS:-10}
+      NESSUS_RETAIN_SCANS: ${NESSUS_RETAIN_SCANS:-false}
+      VI_PLUGIN_OPENVAS_ENABLED: ${VI_PLUGIN_OPENVAS_ENABLED:-false}
+      OPENVAS_URL: ${OPENVAS_URL:-}
+      OPENVAS_API_KEY: ${OPENVAS_API_KEY:-}
+      OPENVAS_VERIFY_TLS: ${OPENVAS_VERIFY_TLS:-true}
+      OPENVAS_HTTP_TIMEOUT_SECONDS: ${OPENVAS_HTTP_TIMEOUT_SECONDS:-60}
+      OPENVAS_SCAN_TIMEOUT_SECONDS: ${OPENVAS_SCAN_TIMEOUT_SECONDS:-3600}
+      OPENVAS_MAX_CONCURRENT_SCANS: ${OPENVAS_MAX_CONCURRENT_SCANS:-1}
+      OPENVAS_POLL_SECONDS: ${OPENVAS_POLL_SECONDS:-10}
+      OPENVAS_RETAIN_SCANS: ${OPENVAS_RETAIN_SCANS:-false}
+      OPENVAS_EXCLUDED_FAMILIES: ${OPENVAS_EXCLUDED_FAMILIES:-Denial of Service,Brute force attacks,Default Accounts}
+      OPENVAS_INCLUDED_FAMILIES: ${OPENVAS_INCLUDED_FAMILIES:-}
+      OPENVAS_CATALOG_TTL_SECONDS: ${OPENVAS_CATALOG_TTL_SECONDS:-86400}
+      OPENVAS_VT_OIDS: ${OPENVAS_VT_OIDS:-}
+      OPENVAS_ALLOW_UNFILTERED_VTS: ${OPENVAS_ALLOW_UNFILTERED_VTS:-false}
       VI_RETRY_BASE_SECONDS: "1.0"
       VI_CIRCUIT_BREAKER_THRESHOLD: "3"
       VI_TITLE_SIMILARITY_THRESHOLD: "0.85"
@@ -432,6 +458,8 @@ services:
       AI_PROVIDER: ${AI_PROVIDER:-local}
       AI_MODEL: ${AI_MODEL:-}
       AI_BASE_URL: ${AI_BASE_URL:-http://host.docker.internal:11434}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_THINKING_LEVEL: ${AI_THINKING_LEVEL:-}
       AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-240}
       AI_CONCURRENCY: ${AI_CONCURRENCY:-1}
       AI_ON_DEMAND_FINDING_LIMIT: ${AI_ON_DEMAND_FINDING_LIMIT:-8}
@@ -525,7 +553,78 @@ services:
       api-gateway:
         condition: service_healthy
 
+  # --- Optional OpenVAS (openvasd) stack: `docker compose --profile openvas up -d`.
+  # The first start copies the Greenbone community feed (~100k VTs) into the
+  # volumes; openvasd needs several minutes to load it before scans start.
+  openvas-vulnerability-tests:
+    image: registry.community.greenbone.net/community/vulnerability-tests
+    profiles: ["openvas"]
+    environment:
+      FEED_RELEASE: "24.10"
+      KEEP_ALIVE: 1
+    volumes:
+      - openvas_vt_data:/mnt
+
+  openvas-notus-data:
+    image: registry.community.greenbone.net/community/notus-data
+    profiles: ["openvas"]
+    environment:
+      KEEP_ALIVE: 1
+    volumes:
+      - openvas_notus_data:/mnt
+
+  openvas-gpg-data:
+    image: registry.community.greenbone.net/community/gpg-data
+    profiles: ["openvas"]
+    volumes:
+      - openvas_gpg_data:/mnt
+
+  openvas-redis:
+    image: registry.community.greenbone.net/community/redis-server
+    profiles: ["openvas"]
+    restart: unless-stopped
+    mem_limit: ${OPENVAS_REDIS_MEM_LIMIT:-1g}
+    volumes:
+      - openvas_redis_socket:/run/redis/
+
+  openvasd:
+    image: registry.community.greenbone.net/community/openvas-scanner:${OPENVAS_SCANNER_IMAGE_TAG:-stable}
+    profiles: ["openvas"]
+    restart: unless-stopped
+    mem_limit: ${OPENVASD_MEM_LIMIT:-3g}
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+    environment:
+      OPENVASD_MODE: service
+      SCANNER_TYPE: openvas
+      LISTENING: 0.0.0.0:80
+      API_KEY: ${OPENVAS_API_KEY:-}
+      MAX_RUNNING_SCANS: ${OPENVAS_MAX_CONCURRENT_SCANS:-1}
+      GNUPGHOME: /etc/openvas/gnupg
+    volumes:
+      - openvas_vt_data:/var/lib/openvas/plugins
+      - openvas_notus_data:/var/lib/notus
+      - openvas_gpg_data:/etc/openvas/gnupg
+      - openvas_redis_socket:/run/redis/
+    depends_on:
+      openvas-vulnerability-tests:
+        condition: service_healthy
+      openvas-notus-data:
+        condition: service_healthy
+      openvas-gpg-data:
+        condition: service_completed_successfully
+      openvas-redis:
+        condition: service_started
+
 volumes:
   postgres_data:
   infra_screenshots:
   vuln_raw_data:
+  openvas_vt_data:
+  openvas_notus_data:
+  openvas_gpg_data:
+  openvas_redis_socket:

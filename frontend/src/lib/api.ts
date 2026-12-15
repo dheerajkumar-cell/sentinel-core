@@ -1295,6 +1295,7 @@ export type VulnScanStatus = {
   target_kind?: string | null;
   source?: VulnScanSource;
   active_scan?: boolean;
+  scanners?: string[];
   csv_stats?: VulnCsvStats | null;
   assets_scanned?: number;
   assets_total?: number;
@@ -1365,9 +1366,39 @@ export type VulnScanResults = {
   vulnerability_intelligence?: VulnIntelligenceResult | null;
 };
 
+/** Scanners used when the analyst does not add Nessus or OpenVAS. */
+export const DEFAULT_VULN_SCANNERS = [
+  "nmap_nse",
+  "nuclei",
+  "nikto",
+  "zap",
+  "testssl",
+  "sslscan",
+  "api_security",
+  "trufflehog",
+  "gitleaks",
+  "detect_secrets",
+] as const;
+
+export function vulnerabilityScanners(options: {
+  nessus?: boolean;
+  openvas?: boolean;
+}): string[] {
+  const network = ["nmap_nse"];
+  if (options.nessus) network.push("nessus");
+  if (options.openvas) network.push("openvas");
+  return [...network, ...DEFAULT_VULN_SCANNERS.slice(1)];
+}
+
 export async function startVulnerabilityScan(
   token: string,
-  input: { target: string; sync?: boolean; name?: string; activeScan?: boolean }
+  input: {
+    target: string;
+    sync?: boolean;
+    name?: string;
+    activeScan?: boolean;
+    scanners?: string[];
+  }
 ): Promise<VulnScanAccepted> {
   const res = await fetch(`${API_URL}/api/v1/vulnerability/scan`, {
     method: "POST",
@@ -1377,6 +1408,7 @@ export async function startVulnerabilityScan(
       sync: input.sync ?? false,
       name: input.name?.trim() || undefined,
       active_scan: input.activeScan ?? false,
+      ...(input.scanners ? { scanners: input.scanners } : {}),
     }),
   });
   if (!res.ok) {
@@ -1394,12 +1426,13 @@ export async function startVulnerabilityScan(
 export async function startVulnerabilityScanCsv(
   token: string,
   file: File,
-  opts?: { sync?: boolean; name?: string; activeScan?: boolean }
+  opts?: { sync?: boolean; name?: string; activeScan?: boolean; scanners?: string[] }
 ): Promise<VulnScanAccepted> {
   const form = new FormData();
   form.append("file", file);
   form.append("sync", String(opts?.sync ?? false));
   form.append("active_scan", String(opts?.activeScan ?? false));
+  if (opts?.scanners?.length) form.append("scanners", opts.scanners.join(","));
   if (opts?.name?.trim()) form.append("name", opts.name.trim());
   const res = await fetch(`${API_URL}/api/v1/vulnerability/scan`, {
     method: "POST",

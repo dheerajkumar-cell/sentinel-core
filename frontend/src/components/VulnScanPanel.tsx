@@ -18,6 +18,12 @@ import type {
   VulnScanStatus,
 } from "@/lib/api";
 
+function scannerLabel(name: string): string {
+  if (name === "nessus") return "Nessus";
+  if (name === "openvas") return "OpenVAS";
+  return name;
+}
+
 function severityClass(sev: string): string {
   switch (sev) {
     case "critical":
@@ -124,6 +130,16 @@ export function VulnScanPanel({
           >
             {scan.active_scan ? "active scan" : "passive scan"}
           </span>
+          {scan.scanners?.includes("nessus") ? (
+            <span className="badge status-active" title="Nessus was requested for this scan">
+              Nessus
+            </span>
+          ) : null}
+          {scan.scanners?.includes("openvas") ? (
+            <span className="badge status-active" title="OpenVAS was requested for this scan">
+              OpenVAS
+            </span>
+          ) : null}
           <strong>{Math.round((scan.progress || 0) * 100)}% complete</strong>
         </div>
         <div className="muted small mono">{scan.scan_id}</div>
@@ -234,7 +250,7 @@ export function VulnScanPanel({
                     </td>
                     <td>
                       {a.planned_scanners.length
-                        ? a.planned_scanners.join(", ")
+                        ? a.planned_scanners.map(scannerLabel).join(", ")
                         : "none required"}
                     </td>
                   </tr>
@@ -285,19 +301,19 @@ export function VulnScanPanel({
           </summary>
           <div className="muted small disclosure-copy">
             {scan.running_scanners?.length ? (
-              <div>Running: {scan.running_scanners.join(", ")}</div>
+              <div>Running: {scan.running_scanners.map(scannerLabel).join(", ")}</div>
             ) : null}
             {scan.completed_scanners?.length ? (
-              <div>Completed: {scan.completed_scanners.join(", ")}</div>
+              <div>Completed: {scan.completed_scanners.map(scannerLabel).join(", ")}</div>
             ) : null}
             {scan.failed_scanners?.length ? (
-              <div>Failed: {scan.failed_scanners.join(", ")}</div>
+              <div>Failed: {scan.failed_scanners.map(scannerLabel).join(", ")}</div>
             ) : null}
             {scan.skipped_scanners?.length ? (
               <div>
                 Skipped:{" "}
                 {scan.skipped_scanners
-                  .map((s) => `${s.scanner} (${s.reason})`)
+                  .map((s) => `${scannerLabel(s.scanner)} (${s.reason})`)
                   .join(", ")}
               </div>
             ) : null}
@@ -318,7 +334,7 @@ export function VulnScanPanel({
               <tbody>
                 {stats.map((s, i) => (
                   <tr key={`${s.plugin}-${i}`}>
-                    <td>{s.plugin}</td>
+                    <td>{scannerLabel(s.plugin)}</td>
                     <td>{s.scan_type}</td>
                     <td>{s.status}</td>
                     <td>{s.findings_count ?? 0}</td>

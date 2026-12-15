@@ -86,7 +86,8 @@ Infrastructure Discovery (:8009)
     ├──────────► Web Enumeration (:8010)   live HTTP paths (optional)
     │
     └──────────► Vulnerability Intelligence (:8011)
-                 Nuclei / Nikto / testssl / Nmap NSE / … on infra assets
+                 Nuclei / Nikto / Nessus / testssl / Nmap NSE / … on infra assets
+                 then OpenVAS (opt-in) on the ports Nmap NSE found
 ```
 
 ### Classified assets vs infra assets

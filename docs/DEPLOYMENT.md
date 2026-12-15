@@ -468,10 +468,104 @@ The list matches `scripts/migrate-all.sh`. Keep the two in sync.
 - **Ollama on the same host:** add an `ollama` service to the override (or run it on the host) and set `AI_BASE_URL=http://ollama:11434` (in-network) or `http://host.docker.internal:11434` (host install; the base compose already adds the `host-gateway` mapping). Pull the model first: `ollama pull <AI_MODEL>`.
 - **GPU node / remote endpoint:** point `AI_BASE_URL` at it. Keep `AI_CONCURRENCY=1` unless the backend can handle more.
 - `AI_TIMEOUT_SECONDS` (240) may need raising on CPU-only inference.
+- **Gemini API (fastest, good for demos):** get a key from [Google AI Studio](https://aistudio.google.com/apikey), then set:
+
+  ```dotenv
+  AI_ENABLED=true
+  AI_PROVIDER=gemini
+  AI_MODEL=gemini-3.8-flash
+  AI_API_KEY=<key>
+  AI_THINKING_LEVEL=MINIMAL
+  AI_TIMEOUT_SECONDS=60
+  AI_CONCURRENCY=4
+  ```
+
+  `AI_BASE_URL` is ignored for Gemini. `AI_THINKING_LEVEL` only works on Gemini 3+ models, so leave it unset for older ones. Finding data (assets, CVEs, evidence) is sent to Google, so don't use this with client data unless that's been approved.
+
+## 7. Optional: Standalone Nessus
+
+Sentinel can delegate active network vulnerability checks to a separately
+managed standalone Nessus server. Nessus itself is not bundled in the
+containers. Generate API keys in Nessus and configure:
+
+```dotenv
+VI_PLUGIN_NESSUS_ENABLED=true
+NESSUS_URL=https://nessus.internal:8834
+NESSUS_ACCESS_KEY=<access-key>
+NESSUS_SECRET_KEY=<secret-key>
+NESSUS_TEMPLATE_NAME=Basic Network Scan
+NESSUS_VERIFY_TLS=true
+NESSUS_SCAN_TIMEOUT_SECONDS=3600
+NESSUS_MAX_CONCURRENT_SCANS=1
+```
+
+Each request must also opt into active scanning (`active_scan=true`). Keep TLS
+verification enabled and trust the Nessus server's CA; use
+`NESSUS_VERIFY_TLS=false` only for isolated local demos. Raw `.nessus` exports
+are stored under the vulnerability raw-data volume and temporary server-side
+scans are deleted by default.
+
+### Optional: OpenVAS (openvasd)
+
+OpenVAS adds a broad network vulnerability assessment using the Greenbone
+community feed. Only the detection engine runs: `openvasd` with its Redis and
+feed containers. There is no gvmd, Greenbone web UI, or extra Postgres. The
+services sit behind the `openvas` Compose profile, so the default stack is
+unchanged:
+
+```dotenv
+VI_PLUGIN_OPENVAS_ENABLED=true
+OPENVAS_URL=http://openvasd:80
+OPENVAS_API_KEY=<long-random-value>
+OPENVAS_SCAN_TIMEOUT_SECONDS=3600
+OPENVAS_MAX_CONCURRENT_SCANS=1
+```
+
+```bash
+docker compose --profile openvas up -d
+docker compose up -d vulnerability-intelligence
+```
+
+The first start copies about 100k vulnerability tests into Docker volumes.
+openvasd needs several minutes to load them before it accepts scans. The
+`openvasd` container needs `NET_ADMIN`/`NET_RAW` and is not published on a
+host port.
+
+How it runs:
+
+- OpenVAS runs after Nmap NSE for the same asset. It scans only the TCP ports
+  that Nmap found open, falling back to ports already known from discovery. An
+  asset with no known ports is skipped (`no_open_ports_for_openvas`).
+- Like Nessus, it needs both `VI_PLUGIN_OPENVAS_ENABLED=true` and a per-scan
+  `active_scan=true`, and it must be selected as a scanner.
+- `safe_checks` is always on. The families in `OPENVAS_EXCLUDED_FAMILIES`
+  (denial of service, brute force, default accounts) are excluded by default.
+  Family filtering needs VT metadata. If your openvasd build's `/vts` returns
+  bare OIDs, scans are refused (`openvas_vt_metadata_unavailable`) until you
+  pin `OPENVAS_VT_OIDS` or set `OPENVAS_ALLOW_UNFILTERED_VTS=true`. Without
+  metadata, findings fall back to `medium` severity and a generic title.
+- Raw results are stored as JSON in the vulnerability raw-data volume.
+  Server-side scans are deleted unless `OPENVAS_RETAIN_SCANS=true`.
+
+Memory use:
+
+- The ~100k-test catalog is fetched from openvasd once, then cached in the
+  stack's Redis (`vi:openvas:vts:*` keys) for `OPENVAS_CATALOG_TTL_SECONDS`
+  (default 86400). All scanner workers share it and a restart reuses it. If
+  Redis is unreachable the catalog is kept in process memory instead.
+- `OPENVAS_INCLUDED_FAMILIES` is an allowlist (comma-separated, case-insensitive).
+  Empty scans every family not in `OPENVAS_EXCLUDED_FAMILIES`. A short list
+  sends far fewer tests to openvasd per scan, which is the biggest lever on
+  openvasd's memory. Pick names from the families your feed reports.
+- `OPENVAS_REDIS_MEM_LIMIT` (default `1g`) and `OPENVASD_MEM_LIMIT` (default
+  `3g`) cap the two OpenVAS containers so they cannot starve the rest of the
+  stack. Raise them, or Docker Desktop's memory, if openvasd is killed.
+- Keep `OPENVAS_MAX_CONCURRENT_SCANS=1` on small hosts, or run the OpenVAS
+  profile on a separate machine and point `OPENVAS_URL` at it.
 
 ---
 
-## 7. Security checklist
+## 8. Security checklist
 
 - [ ] All `CHANGE_ME` / dev secrets replaced; `.env` not committed
 - [ ] Only 80/443 (and SSH) reachable from the internet; Postgres, Redis, RabbitMQ and service ports not published
@@ -484,7 +578,7 @@ The list matches `scripts/migrate-all.sh`. Keep the two in sync.
 
 ---
 
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|

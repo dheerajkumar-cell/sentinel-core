@@ -376,7 +376,11 @@ class PipelineWorker:
                 stage_results["vulnerability_result"] = vi_result
                 logger.info("pipeline_vi_done", scan_id=scan_id)
             except Exception as exc:
-                logger.error("pipeline_vi_failed", scan_id=scan_id, error=str(exc))
+                logger.error(
+                    "pipeline_vi_failed",
+                    scan_id=scan_id,
+                    error=str(exc) or type(exc).__name__,
+                )
                 stage_results["vulnerability_result"] = None
                 failed = True
         else:
