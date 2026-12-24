@@ -1,6 +1,6 @@
 # How Sentinel Core works
 
-This is the map of the product as it runs today. Read this first if you just pulled the repo.
+This is the map of the product as it runs today. Read this first if you just pulled the repo. Scanner coverage is in [SCAN_COVERAGE.md](SCAN_COVERAGE.md). OpenVAS host-scan steps for each cloud are in [cloud-scans/README.md](cloud-scans/README.md).
 
 Sentinel Core (UI name: **Argus**) is a local Docker stack: FastAPI services behind an API gateway, a Next.js control plane, Postgres, Redis, and RabbitMQ. You log in, point it at a domain or organization, and it walks an attack-surface pipeline: find names → classify them → scan live external hosts → optionally probe for vulns and ask the AI layer about the results.
 
