@@ -63,3 +63,6 @@ Thumbs.db
 
 # Graphify knowledge graph output
 graphify-out/
+
+# Local secrets (SSH keys / credential profiles for authenticated scans)
+secrets/

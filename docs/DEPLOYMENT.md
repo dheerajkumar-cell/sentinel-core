@@ -557,11 +557,118 @@ Memory use:
   Empty scans every family not in `OPENVAS_EXCLUDED_FAMILIES`. A short list
   sends far fewer tests to openvasd per scan, which is the biggest lever on
   openvasd's memory. Pick names from the families your feed reports.
-- `OPENVAS_REDIS_MEM_LIMIT` (default `1g`) and `OPENVASD_MEM_LIMIT` (default
-  `3g`) cap the two OpenVAS containers so they cannot starve the rest of the
-  stack. Raise them, or Docker Desktop's memory, if openvasd is killed.
+- `OPENVAS_REDIS_MEM_LIMIT` (default `2g`) and `OPENVASD_MEM_LIMIT` (default
+  `8g`) cap the two OpenVAS containers so they cannot starve the rest of the
+  stack. These are ceilings, not reservations, but the container can only use
+  what Docker has: on Docker Desktop raise Settings > Resources > Memory to at
+  least 12 GB when running OpenVAS with the rest of the stack. If openvasd is
+  killed (exit 137), raise the limit or narrow `OPENVAS_INCLUDED_FAMILIES`.
 - Keep `OPENVAS_MAX_CONCURRENT_SCANS=1` on small hosts, or run the OpenVAS
   profile on a separate machine and point `OPENVAS_URL` at it.
+
+### Optional: authenticated OpenVAS scans (patch levels over SSH)
+
+An unauthenticated scan only sees what the network exposes. With SSH
+credentials OpenVAS logs in, reads the package database, and compares it to
+vendor advisories (Ubuntu, Debian, RHEL, Amazon Linux, ...), which is how it
+reports missing patches.
+
+1. Create a dedicated, low-privilege audit user on each host (it needs to run
+   the package manager's list command; it does not need root for most distros).
+2. Put the key and a profile file in `./secrets/openvas/` (git-ignored):
+
+   ```json
+   {
+     "profiles": [
+       {
+         "hosts": ["10.0.0.0/16", "*.internal.example.com"],
+         "username": "ec2-user",
+         "private_key_file": "audit.pem",
+         "port": 22
+       }
+     ]
+   }
+   ```
+
+   Save it as `credentials.json`; `chmod 600` the key. `passphrase` and
+   `password` are also accepted; keys are preferred.
+3. Enable it:
+
+   ```dotenv
+   OPENVAS_AUTHENTICATED_SCANS=true
+   OPENVAS_SSH_CREDENTIALS_FILE=/run/secrets/openvas/credentials.json
+   ```
+
+   then `docker compose up -d vulnerability-intelligence`.
+
+How it works and what to expect:
+
+- The Compose file mounts `infrastructure/openvas/openvas.conf` into openvasd.
+  That file points the scanner at openvasd's own Notus endpoint; without it the
+  scanner logs `LSC disabled` and SSH login works but no patch findings are
+  produced. Patch findings come from Notus (the package list is matched against
+  vendor advisories), so you do not need to select any "Local Security Checks"
+  family. Findings arrive as e.g. `Ubuntu: Security Advisory (USN-7541-1)` with
+  the vulnerable package, installed version and fixed version.
+- Keys are sent to openvasd base64-encoded; this is handled for you. RSA PEM
+  (the classic EC2 `.pem`) and OpenSSH-format RSA keys were verified. If a scan
+  reports `It was not possible to login using the provided SSH credentials`,
+  check the user name and that the key is in the instance's `authorized_keys`.
+- A profile applies only to hosts it lists. `*`, `0.0.0.0/0` and `::/0` are
+  rejected at load time, so credentials are never offered to arbitrary hosts.
+- Credentials are attached only when Nmap confirmed the profile's SSH port
+  open for that host. Otherwise that host gets a normal unauthenticated scan.
+- An authenticated scan is always deleted from openvasd afterwards, even if
+  `OPENVAS_RETAIN_SCANS=true`. openvasd logs `Credentials will be stored
+  unencrypted` at startup: it keeps them only for the life of the scan, in the
+  openvasd container, which is not published on a host port.
+- The per-scan `active_scan=true` consent is still required.
+- If `OPENVAS_INCLUDED_FAMILIES` is set, the credential and detection families
+  are added automatically for these scans.
+- **If you set `OPENVAS_VT_OIDS`, it overrides all of the above.** A pinned
+  list must itself include the SSH login and package-list VTs, or the
+  credential is sent but never used. Clear it (and, if needed, set
+  `OPENVAS_ALLOW_UNFILTERED_VTS=true`) for authenticated scans.
+- An unreadable or invalid credentials file degrades to unauthenticated scans
+  rather than failing the scan; the reason is logged as `openvas_scan_mode`.
+- The Vulnerability page needs no change: choose OpenVAS as usual. Nothing in
+  the UI marks a scan as authenticated yet; look for the `*_local_security_checks`
+  findings, or the `openvas_scan_mode` log line.
+
+### Optional: AWS inventory and cloud-posture scans
+
+Two features that use one read-only AWS identity (`VI_AWS_ENABLED=true`).
+
+**Credentials.** Create an IAM role with the AWS-managed `SecurityAudit` and
+`ViewOnlyAccess` policies. On EC2, attach it as the instance role and leave
+the key variables empty. Elsewhere, set `AWS_ACCESS_KEY_ID`/
+`AWS_SECRET_ACCESS_KEY` for a read-only user, or `AWS_ASSUME_ROLE_ARN` (+
+`AWS_EXTERNAL_ID`) to assume a role. Nothing here writes to AWS.
+
+**Inventory scan.** `POST /api/v1/vulnerability/aws/scan` lists running EC2
+instances in `AWS_REGIONS` (all enabled regions when empty) and enqueues the
+normal host-scan pipeline for them; `GET .../aws/inventory` lists them without
+scanning. With the scanner inside the VPC set `AWS_PREFER_PRIVATE_IP=true`;
+the instances' security groups must allow the scanner. Body (all optional):
+`{"active_scan": true, "scanners": ["nmap_nse", "openvas"], "regions": []}`.
+
+**Posture scan (Prowler).** Checks security groups, S3, IAM, encryption,
+logging and more. Prowler is large, so build it in on demand:
+
+```bash
+INSTALL_PROWLER=true docker compose build vulnerability-intelligence
+docker compose up -d vulnerability-intelligence
+```
+
+The Prowler image adds about 2.8 GB. It is installed in its own virtualenv so
+it cannot change the app's dependencies.
+
+`POST .../aws/posture` starts a background run (one at a time) and returns a
+`job_id`; poll `GET .../aws/posture/{job_id}` for status and findings
+(`scanner: "prowler"`, `category: "cloud_<service>"`, resource ARN in
+`asset`). Results are saved as JSON under the raw-data volume. They are not
+yet stored in the scan database, so they do not appear on the scan pages or
+in AI analysis.
 
 ---
 
